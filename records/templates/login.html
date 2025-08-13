@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white text-center">
+                <h4><i class="fas fa-lock"></i> Medical Records Login</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="username" class="form-label">
+                            <i class="fas fa-user"></i> Username
+                        </label>
+                        <input type="text" class="form-control" id="username" name="username" required
+                               placeholder="Enter your username">
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">
+                            <i class="fas fa-key"></i> Password
+                        </label>
+                        <input type="password" class="form-control" id="password" name="password" required
+                               placeholder="Enter your password">
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-sign-in-alt"></i> Login
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer text-center text-muted">
+                <small>Secure Medical Records Management System</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-8">
+        <div class="alert alert-info">
+            <h5><i class="fas fa-info-circle"></i> Demo User Types:</h5>
+            <ul class="mb-0">
+                <li><strong>Doctor:</strong> Can create medical records and prescriptions</li>
+                <li><strong>Nurse:</strong> Can view patient information and basic records</li>
+                <li><strong>Pharmacist:</strong> Can view and fill prescriptions</li>
+                <li><strong>Patient:</strong> Can view their own medical records and prescriptions</li>
+                <li><strong>Admin:</strong> Full system access and user management</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

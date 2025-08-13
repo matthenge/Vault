@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-primary text-white p-5 rounded">
+            <h1 class="display-4"><i class="fas fa-hospital-user"></i> Welcome to Medical Records System</h1>
+            <p class="lead">Secure, encrypted medical record management for healthcare professionals.</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-user-circle"></i> User Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
+                        <p><strong>Username:</strong> {{ user.username }}</p>
+                        <p><strong>Email:</strong> {{ user.email|default:"Not provided" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>User Type:</strong>
+                            <span class="badge bg-secondary">{{ user_type|title }}</span>
+                        </p>
+                        <p><strong>Last Login:</strong> {{ user.last_login|date:"M d, Y H:i" }}</p>
+                        <p><strong>Account Status:</strong>
+                            {% if user.is_active %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-danger">Inactive</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                {% if user_type == 'general' %}
+                    <div class="alert alert-warning mt-3">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>Profile Setup Required:</strong>
+                        Your user profile is not fully configured. Please contact the administrator to assign your role and set up your professional profile.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-tools"></i> Available Actions</h5>
+            </div>
+            <div class="card-body">
+                {% if user.is_superuser %}
+                    <a href="/admin/" class="btn btn-warning mb-2 w-100">
+                        <i class="fas fa-cogs"></i> Admin Panel
+                    </a>
+                {% endif %}
+
+                <a href="{% url 'setup_2fa' %}" class="btn btn-info mb-2 w-100">
+                    <i class="fas fa-shield-alt"></i> Setup 2FA
+                </a>
+
+                <button class="btn btn-secondary mb-2 w-100" onclick="changePassword()">
+                    <i class="fas fa-key"></i> Change Password
+                </button>
+
+                <a href="{% url 'logout' %}" class="btn btn-outline-danger w-100">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar"></i> System Stats</h5>
+            </div>
+            <div class="card-body text-center">
+                <div class="row">
+                    <div class="col-6">
+                        <h4 class="text-primary">{{ total_users|default:0 }}</h4>
+                        <small class="text-muted">Total Users</small>
+                    </div>
+                    <div class="col-6">
+                        <h4 class="text-success">{{ online_users|default:0 }}</h4>
+                        <small class="text-muted">Online Now</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle"></i> System Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <h6><i class="fas fa-lock"></i> Security Features</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-check text-success"></i> Data Encryption</li>
+                            <li><i class="fas fa-check text-success"></i> Secure Authentication</li>
+                            <li><i class="fas fa-check text-success"></i> Access Control</li>
+                            <li><i class="fas fa-check text-success"></i> Audit Logging</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-4">
+                        <h6><i class="fas fa-users"></i> User Roles</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-user-md text-primary"></i> Doctors</li>
+                            <li><i class="fas fa-user-nurse text-info"></i> Nurses</li>
+                            <li><i class="fas fa-pills text-warning"></i> Pharmacists</li>
+                            <li><i class="fas fa-user text-secondary"></i> Patients</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-4">
+                        <h6><i class="fas fa-database"></i> Data Protection</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-shield-alt text-success"></i> HIPAA Compliant</li>
+                            <li><i class="fas fa-key text-warning"></i> End-to-End Encryption</li>
+                            <li><i class="fas fa-history text-info"></i> Complete Audit Trail</li>
+                            <li><i class="fas fa-backup text-primary"></i> Automated Backups</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function changePassword() {
+    alert('Password change functionality would be implemented here.');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,482 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-users text-primary"></i> Patient List</h2>
+    <div>
+        <button class="btn btn-success" onclick="addNewPatient()">
+            <i class="fas fa-user-plus"></i> Add New Patient
+        </button>
+        <button class="btn btn-outline-secondary" onclick="exportPatients()">
+            <i class="fas fa-download"></i> Export
+        </button>
+    </div>
+</div>
+
+<!-- Search and Filter Section -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+            <input type="text" class="form-control" id="searchInput" placeholder="Search by name, ID, or phone...">
+        </div>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" id="ageFilter">
+            <option value="">All Ages</option>
+            <option value="0-18">Children (0-18)</option>
+            <option value="18-65">Adults (18-65)</option>
+            <option value="65+">Seniors (65+)</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" id="statusFilter">
+            <option value="">All Patients</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="new">New Patients</option>
+        </select>
+    </div>
+</div>
+
+<!-- Patient Statistics -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-2x mb-2"></i>
+                <h4>{{ patients.count|default:0 }}</h4>
+                <p class="mb-0">Total Patients</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-user-check fa-2x mb-2"></i>
+                <h4>{{ active_patients|default:0 }}</h4>
+                <p class="mb-0">Active This Month</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body text-center">
+                <i class="fas fa-user-plus fa-2x mb-2"></i>
+                <h4>{{ new_patients|default:0 }}</h4>
+                <p class="mb-0">New This Week</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-birthday-cake fa-2x mb-2"></i>
+                <h4>{{ birthdays_this_month|default:0 }}</h4>
+                <p class="mb-0">Birthdays This Month</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Patient Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="fas fa-list"></i> Patient Directory</h5>
+        <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary active" onclick="toggleView('table')">
+                <i class="fas fa-table"></i> Table
+            </button>
+            <button class="btn btn-outline-secondary" onclick="toggleView('grid')">
+                <i class="fas fa-th"></i> Grid
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if patients %}
+            <!-- Table View -->
+            <div id="tableView" class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>
+                                <input type="checkbox" id="selectAll" onclick="toggleSelectAll()">
+                            </th>
+                            <th>Patient ID</th>
+                            <th>Name</th>
+                            <th>Date of Birth</th>
+                            <th>Age</th>
+                            <th>Contact</th>
+                            <th>Emergency Contact</th>
+                            <th>Last Visit</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="patientTableBody">
+                        {% for patient in patients %}
+                            <tr class="patient-row" data-patient-id="{{ patient.patient_id }}">
+                                <td>
+                                    <input type="checkbox" class="patient-checkbox" value="{{ patient.patient_id }}">
+                                </td>
+                                <td>
+                                    <strong class="text-primary">{{ patient.patient_id }}</strong>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="patient-avatar me-2">
+                                            <i class="fas fa-user-circle fa-2x text-secondary"></i>
+                                        </div>
+                                        <div>
+                                            <strong>{{ patient.first_name }} {{ patient.last_name }}</strong>
+                                            {% if patient.user %}
+                                                <br><small class="text-muted">
+                                                    <i class="fas fa-user"></i> Portal User
+                                                </small>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {{ patient.date_of_birth }}<br>
+                                    <small class="text-muted">{{ patient.date_of_birth|timesince }} ago</small>
+                                </td>
+                                <td>
+                                    <!-- Use calculated age from view -->
+                                    {{ patient.calculated_age|default:"Unknown" }} years
+                                </td>
+                                <td>
+                                    <strong>{{ patient.phone }}</strong><br>
+                                    <small class="text-muted">{{ patient.address|truncatechars:30 }}</small>
+                                </td>
+                                <td>
+                                    <strong>{{ patient.emergency_contact }}</strong>
+                                </td>
+                                <td>
+                                    {% if patient.last_visit %}
+                                        {{ patient.last_visit|date:"M d, Y" }}<br>
+                                        <small class="text-muted">{{ patient.last_visit|timesince }} ago</small>
+                                    {% else %}
+                                        <span class="badge bg-secondary">No visits</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <!-- Use calculated status from view -->
+                                    <span class="badge {{ patient.status_class|default:'bg-success' }}">
+                                        {{ patient.status|default:'Active'|title }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <!-- ... (keep actions same) ... -->
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Grid View (Hidden by default) -->
+            <div id="gridView" class="d-none">
+                <div class="row" id="patientGridContainer">
+                    {% for patient in patients %}
+                        <div class="col-md-4 col-lg-3 mb-3 patient-card" data-patient-id="{{ patient.patient_id }}">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-user-circle fa-3x text-primary mb-2"></i>
+                                    <h5 class="card-title">{{ patient.first_name }} {{ patient.last_name }}</h5>
+                                    <p class="card-text">
+                                        <strong>ID:</strong> {{ patient.patient_id }}<br>
+                                        <strong>Age:</strong> {{ patient.calculated_age|default:"Unknown" }} years<br>
+                                        <strong>Phone:</strong> {{ patient.phone }}
+                                    </p>
+                                    <div class="btn-group-vertical w-100">
+                                        <button class="btn btn-primary btn-sm" onclick="viewPatient('{{ patient.patient_id }}')">
+                                            <i class="fas fa-eye"></i> View Details
+                                        </button>
+                                        {% if user.user_type == 'doctor' %}
+                                            <button class="btn btn-success btn-sm" onclick="createRecord('{{ patient.patient_id }}')">
+                                                <i class="fas fa-file-medical"></i> New Record
+                                            </button>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            {% if patients.count > 20 %}
+                <nav aria-label="Patient pagination" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item">
+                            <a class="page-link" href="#" onclick="loadPage(1)">First</a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="#" onclick="loadPage('prev')">Previous</a>
+                        </li>
+                        <li class="page-item active">
+                            <span class="page-link">1</span>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="#" onclick="loadPage(2)">2</a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="#" onclick="loadPage('next')">Next</a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="#" onclick="loadPage('last')">Last</a>
+                        </li>
+                    </ul>
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-users fa-4x text-muted mb-3"></i>
+                <h4 class="text-muted">No Patients Found</h4>
+                <p class="text-muted">Start by adding your first patient to the system.</p>
+                <button class="btn btn-primary btn-lg" onclick="addNewPatient()">
+                    <i class="fas fa-user-plus"></i> Add First Patient
+                </button>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Bulk Actions Bar (Hidden by default) -->
+<div id="bulkActionsBar" class="fixed-bottom bg-primary text-white p-3 d-none">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <span id="selectedCount">0</span> patients selected
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-light btn-sm" onclick="bulkAction('export')">
+                    <i class="fas fa-download"></i> Export Selected
+                </button>
+                <button class="btn btn-warning btn-sm" onclick="bulkAction('message')">
+                    <i class="fas fa-envelope"></i> Send Message
+                </button>
+                <button class="btn btn-info btn-sm" onclick="bulkAction('appointment')">
+                    <i class="fas fa-calendar-plus"></i> Schedule Appointments
+                </button>
+                <button class="btn btn-outline-light btn-sm" onclick="clearSelection()">
+                    <i class="fas fa-times"></i> Clear
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.patient-avatar {
+    display: flex;
+    align-items: center;
+}
+
+.patient-row:hover {
+    background-color: #f8f9fa;
+}
+
+.patient-card:hover {
+    transform: translateY(-2px);
+    transition: transform 0.2s;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+}
+
+.btn-group-vertical .btn {
+    margin-bottom: 5px;
+}
+
+.btn-group-vertical .btn:last-child {
+    margin-bottom: 0;
+}
+
+#bulkActionsBar {
+    z-index: 1050;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+}
+
+.table-responsive {
+    border-radius: 8px;
+}
+
+.card {
+    border: none;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+</style>
+
+<script>
+let selectedPatients = [];
+let currentView = 'table';
+
+// Search functionality
+document.getElementById('searchInput').addEventListener('input', function(e) {
+    const searchTerm = e.target.value.toLowerCase();
+    filterPatients();
+});
+
+// Filter functionality
+document.getElementById('ageFilter').addEventListener('change', filterPatients);
+document.getElementById('statusFilter').addEventListener('change', filterPatients);
+
+function filterPatients() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const ageFilter = document.getElementById('ageFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+
+    const rows = document.querySelectorAll('.patient-row');
+    const cards = document.querySelectorAll('.patient-card');
+
+    const itemsToFilter = currentView === 'table' ? rows : cards;
+
+    itemsToFilter.forEach(item => {
+        const text = item.textContent.toLowerCase();
+        const matchesSearch = text.includes(searchTerm);
+
+        // Add age and status filtering logic here
+        const matchesFilters = true; // Simplified for demo
+
+        if (matchesSearch && matchesFilters) {
+            item.style.display = '';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+// View toggle
+function toggleView(view) {
+    currentView = view;
+    const tableView = document.getElementById('tableView');
+    const gridView = document.getElementById('gridView');
+    const buttons = document.querySelectorAll('.btn-group .btn');
+
+    buttons.forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+
+    if (view === 'table') {
+        tableView.classList.remove('d-none');
+        gridView.classList.add('d-none');
+    } else {
+        tableView.classList.add('d-none');
+        gridView.classList.remove('d-none');
+    }
+}
+
+// Selection functions
+function toggleSelectAll() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.patient-checkbox');
+
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+        updateSelection(checkbox.value, selectAll.checked);
+    });
+
+    updateBulkActions();
+}
+
+function updateSelection(patientId, isSelected) {
+    if (isSelected) {
+        if (!selectedPatients.includes(patientId)) {
+            selectedPatients.push(patientId);
+        }
+    } else {
+        selectedPatients = selectedPatients.filter(id => id !== patientId);
+    }
+}
+
+function updateBulkActions() {
+    const bulkBar = document.getElementById('bulkActionsBar');
+    const selectedCount = document.getElementById('selectedCount');
+
+    if (selectedPatients.length > 0) {
+        bulkBar.classList.remove('d-none');
+        selectedCount.textContent = selectedPatients.length;
+    } else {
+        bulkBar.classList.add('d-none');
+    }
+}
+
+function clearSelection() {
+    selectedPatients = [];
+    document.querySelectorAll('.patient-checkbox').forEach(cb => cb.checked = false);
+    document.getElementById('selectAll').checked = false;
+    updateBulkActions();
+}
+
+// Patient action functions
+function viewPatient(patientId) {
+    alert('View patient details for ID: ' + patientId);
+    // window.location.href = '/patient/' + patientId + '/';
+}
+
+function createRecord(patientId) {
+    window.location.href = '{% url "create_medical_record" %}?patient=' + patientId;
+}
+
+function prescribe(patientId) {
+    window.location.href = '{% url "create_prescription" %}?patient=' + patientId;
+}
+
+function recordVitals(patientId) {
+    alert('Record vitals for patient ID: ' + patientId);
+}
+
+function editPatient(patientId) {
+    alert('Edit patient functionality for ID: ' + patientId);
+}
+
+function viewHistory(patientId) {
+    alert('View patient history for ID: ' + patientId);
+}
+
+function scheduleAppointment(patientId) {
+    alert('Schedule appointment for patient ID: ' + patientId);
+}
+
+function deactivatePatient(patientId) {
+    if (confirm('Are you sure you want to deactivate this patient?')) {
+        alert('Patient ' + patientId + ' deactivated.');
+    }
+}
+
+function addNewPatient() {
+    alert('Add new patient functionality would open here.');
+}
+
+function exportPatients() {
+    alert('Export patients functionality would start here.');
+}
+
+function bulkAction(action) {
+    alert('Bulk ' + action + ' for ' + selectedPatients.length + ' patients: ' + selectedPatients.join(', '));
+}
+
+function loadPage(page) {
+    alert('Load page: ' + page);
+}
+
+// Individual checkbox handling
+document.addEventListener('change', function(e) {
+    if (e.target.classList.contains('patient-checkbox')) {
+        updateSelection(e.target.value, e.target.checked);
+        updateBulkActions();
+    }
+});
+
+// Auto-refresh every 5 minutes
+setInterval(() => {
+    console.log('Auto-refreshing patient list...');
+    // location.reload();
+}, 300000);
+</script>
+{% endblock %}

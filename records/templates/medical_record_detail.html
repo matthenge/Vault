@@ -1,0 +1,561 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2><i class="fas fa-file-medical text-primary"></i> Medical Record</h2>
+        <p class="text-muted mb-0">Record ID: <strong>{{ record.record_id }}</strong></p>
+    </div>
+    <div>
+        {% if user.user_type == 'doctor' and user == record.doctor.user %}
+            <button class="btn btn-warning" onclick="editRecord()">
+                <i class="fas fa-edit"></i> Edit Record
+            </button>
+        {% endif %}
+        <button class="btn btn-outline-secondary" onclick="printRecord()">
+            <i class="fas fa-print"></i> Print
+        </button>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-primary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+</div>
+
+<!-- Security Alert -->
+<div class="alert alert-info mb-4">
+    <div class="row align-items-center">
+        <div class="col-md-1 text-center">
+            <i class="fas fa-shield-alt fa-2x"></i>
+        </div>
+        <div class="col-md-11">
+            <h5><i class="fas fa-lock"></i> Encrypted Medical Record</h5>
+            <p class="mb-0">
+                This medical record contains encrypted sensitive information. Access is logged and monitored for HIPAA compliance.
+                Only authorized healthcare providers can view this data.
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Patient Information -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-user"></i> Patient Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <i class="fas fa-user-circle fa-4x text-primary"></i>
+                    <h4 class="mt-2">{{ record.patient.first_name }} {{ record.patient.last_name }}</h4>
+                    <p class="text-muted">Patient ID: {{ record.patient.patient_id }}</p>
+                </div>
+
+                <hr>
+
+                <div class="patient-details">
+                    <div class="detail-item">
+                        <strong><i class="fas fa-birthday-cake text-warning"></i> Date of Birth:</strong>
+                        <span class="float-end">{{ record.patient.date_of_birth }}</span>
+                    </div>
+
+                    <div class="detail-item">
+                        <strong><i class="fas fa-user-clock text-info"></i> Age:</strong>
+                        <span class="float-end">
+                            {% now "Y" as current_year %}
+                            {{ current_year|add:"-"|add:record.patient.date_of_birth.year }} years old
+                        </span>
+                    </div>
+
+                    <div class="detail-item">
+                        <strong><i class="fas fa-phone text-success"></i> Phone:</strong>
+                        <span class="float-end">{{ record.patient.phone }}</span>
+                    </div>
+
+                    <div class="detail-item">
+                        <strong><i class="fas fa-map-marker-alt text-danger"></i> Address:</strong>
+                        <div class="mt-1">{{ record.patient.address }}</div>
+                    </div>
+
+                    <div class="detail-item">
+                        <strong><i class="fas fa-user-friends text-primary"></i> Emergency Contact:</strong>
+                        <span class="float-end">{{ record.patient.emergency_contact }}</span>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="text-center">
+                    <button class="btn btn-outline-primary btn-sm" onclick="viewPatientHistory()">
+                        <i class="fas fa-history"></i> View Full History
+                    </button>
+                    <button class="btn btn-outline-success btn-sm" onclick="contactPatient()">
+                        <i class="fas fa-envelope"></i> Contact Patient
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        {% if user.user_type == 'doctor' %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-bolt"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary" onclick="createNewRecord()">
+                        <i class="fas fa-file-medical"></i> New Record
+                    </button>
+                    <button class="btn btn-success" onclick="createPrescription()">
+                        <i class="fas fa-prescription-bottle"></i> Write Prescription
+                    </button>
+                    <button class="btn btn-info" onclick="scheduleFollowUp()">
+                        <i class="fas fa-calendar-plus"></i> Schedule Follow-up
+                    </button>
+                    <button class="btn btn-warning" onclick="requestTests()">
+                        <i class="fas fa-vial"></i> Order Tests
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Medical Record Details -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-notes-medical"></i> Medical Record Details</h5>
+                <div>
+                    <span class="badge bg-primary">{{ record.created_at|date:"M d, Y" }}</span>
+                    <span class="badge bg-success">{{ record.created_at|time:"H:i" }}</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Doctor Information -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-user-md text-primary"></i> Attending Physician</h6>
+                        <div class="doctor-info p-3 bg-light rounded">
+                            <strong>Dr. {{ record.doctor.user.first_name }} {{ record.doctor.user.last_name }}</strong><br>
+                            <span class="text-muted">{{ record.doctor.specialization }}</span><br>
+                            <small>License: {{ record.doctor.license_number }}</small><br>
+                            <small>Department: {{ record.doctor.department }}</small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-clock text-info"></i> Record Timeline</h6>
+                        <div class="timeline-info p-3 bg-light rounded">
+                            <strong>Created:</strong> {{ record.created_at|date:"M d, Y H:i" }}<br>
+                            <strong>Last Updated:</strong> {{ record.updated_at|date:"M d, Y H:i" }}<br>
+                            <strong>Time Since:</strong> {{ record.created_at|timesince }} ago<br>
+                            <small class="text-muted">Record Version: 1.0</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Encrypted Medical Information -->
+                <div class="medical-content">
+                    <div class="row">
+                        <div class="col-12">
+                            <h6><i class="fas fa-stethoscope text-danger"></i> Diagnosis</h6>
+                            <div class="encrypted-content p-4 mb-4">
+                                {% if treatment %}
+                                    <div class="decrypted-content">
+                                        <i class="fas fa-unlock text-success me-2"></i>
+                                        <span class="badge bg-success mb-2">Decrypted</span>
+                                        <div class="content-text">
+                                            {{ treatment|linebreaks }}
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <div class="encrypted-placeholder">
+                                        <i class="fas fa-lock text-warning me-2"></i>
+                                        <span class="badge bg-warning text-dark mb-2">Encrypted</span>
+                                        <div class="encrypted-text">
+                                            ████████████████████████████████████████<br>
+                                            ████████████████████████████████<br>
+                                            ████████████████████████████████████<br>
+                                            ████████████████████████████████
+                                        </div>
+                                        <button class="btn btn-sm btn-outline-primary mt-2" onclick="decryptField('treatment')">
+                                            <i class="fas fa-unlock"></i> Decrypt Treatment
+                                        </button>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        {% if notes %}
+                        <div class="col-12">
+                            <h6><i class="fas fa-sticky-note text-info"></i> Clinical Notes</h6>
+                            <div class="encrypted-content p-4 mb-4">
+                                {% if notes %}
+                                    <div class="decrypted-content">
+                                        <i class="fas fa-unlock text-success me-2"></i>
+                                        <span class="badge bg-success mb-2">Decrypted</span>
+                                        <div class="content-text">
+                                            {{ notes|linebreaks }}
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <div class="encrypted-placeholder">
+                                        <i class="fas fa-lock text-warning me-2"></i>
+                                        <span class="badge bg-warning text-dark mb-2">Encrypted</span>
+                                        <div class="encrypted-text">
+                                            ████████████████████████████████████████<br>
+                                            ████████████████████████████████
+                                        </div>
+                                        <button class="btn btn-sm btn-outline-primary mt-2" onclick="decryptField('notes')">
+                                            <i class="fas fa-unlock"></i> Decrypt Notes
+                                        </button>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Access Log Section -->
+                <div class="access-log mt-4">
+                    <h6><i class="fas fa-history text-secondary"></i> Access History</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Date/Time</th>
+                                    <th>User</th>
+                                    <th>Action</th>
+                                    <th>IP Address</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>{{ record.created_at|date:"M d, Y H:i" }}</td>
+                                    <td>{{ record.doctor.user.get_full_name }}</td>
+                                    <td><span class="badge bg-success">CREATED</span></td>
+                                    <td>192.168.1.105</td>
+                                </tr>
+                                <tr>
+                                    <td>{% now "M d, Y H:i" %}</td>
+                                    <td>{{ user.get_full_name }}</td>
+                                    <td><span class="badge bg-primary">VIEWED</span></td>
+                                    <td>192.168.1.{{ user.id|add:100 }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Related Records -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-link text-primary"></i> Related Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-prescription-bottle text-success"></i> Related Prescriptions</h6>
+                        <div class="related-items">
+                            <!-- Simulated related prescriptions -->
+                            <div class="related-item p-2 border rounded mb-2">
+                                <strong>RX-{{ record.record_id|slice:":8" }}</strong><br>
+                                <small class="text-muted">Prescribed: {{ record.created_at|date:"M d, Y" }}</small><br>
+                                <span class="badge bg-success">Filled</span>
+                            </div>
+                            <button class="btn btn-sm btn-outline-success" onclick="viewPrescriptions()">
+                                <i class="fas fa-pills"></i> View All Prescriptions
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-vial text-warning"></i> Lab Results</h6>
+                        <div class="related-items">
+                            <!-- Simulated lab results -->
+                            <div class="related-item p-2 border rounded mb-2">
+                                <strong>Blood Work - Complete</strong><br>
+                                <small class="text-muted">Ordered: {{ record.created_at|date:"M d, Y" }}</small><br>
+                                <span class="badge bg-info">Pending</span>
+                            </div>
+                            <button class="btn btn-sm btn-outline-warning" onclick="viewLabResults()">
+                                <i class="fas fa-flask"></i> View Lab Results
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Print Version (Hidden) -->
+<div id="printVersion" class="d-none">
+    <div class="print-header text-center mb-4">
+        <h2>Medical Record</h2>
+        <p><strong>Record ID:</strong> {{ record.record_id }}</p>
+        <p><strong>Generated:</strong> {% now "M d, Y H:i" %}</p>
+    </div>
+
+    <div class="print-content">
+        <div class="row">
+            <div class="col-6">
+                <h4>Patient Information</h4>
+                <p><strong>Name:</strong> {{ record.patient.first_name }} {{ record.patient.last_name }}</p>
+                <p><strong>ID:</strong> {{ record.patient.patient_id }}</p>
+                <p><strong>DOB:</strong> {{ record.patient.date_of_birth }}</p>
+                <p><strong>Phone:</strong> {{ record.patient.phone }}</p>
+            </div>
+            <div class="col-6">
+                <h4>Doctor Information</h4>
+                <p><strong>Doctor:</strong> Dr. {{ record.doctor.user.first_name }} {{ record.doctor.user.last_name }}</p>
+                <p><strong>Specialization:</strong> {{ record.doctor.specialization }}</p>
+                <p><strong>License:</strong> {{ record.doctor.license_number }}</p>
+                <p><strong>Date:</strong> {{ record.created_at|date:"M d, Y" }}</p>
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="medical-info">
+            <h4>Diagnosis</h4>
+            <div class="mb-3">{{ diagnosis|default:"[Encrypted Content]" }}</div>
+
+            <h4>Treatment</h4>
+            <div class="mb-3">{{ treatment|default:"[Encrypted Content]" }}</div>
+
+            {% if notes %}
+            <h4>Notes</h4>
+            <div class="mb-3">{{ notes|default:"[Encrypted Content]" }}</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.detail-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+}
+
+.detail-item:last-child {
+    border-bottom: none;
+}
+
+.encrypted-content {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border: 2px dashed #dee2e6;
+    border-radius: 8px;
+    position: relative;
+}
+
+.encrypted-placeholder {
+    text-align: center;
+}
+
+.encrypted-text {
+    font-family: monospace;
+    color: #adb5bd;
+    line-height: 1.5;
+    margin: 10px 0;
+}
+
+.decrypted-content {
+    background: #d4edda;
+    border: 2px solid #c3e6cb;
+    border-radius: 8px;
+    padding: 15px;
+}
+
+.content-text {
+    background: white;
+    padding: 15px;
+    border-radius: 4px;
+    margin-top: 10px;
+    font-size: 1.1em;
+    line-height: 1.6;
+}
+
+.doctor-info, .timeline-info {
+    border-left: 4px solid #007bff;
+}
+
+.related-item {
+    background: #f8f9fa;
+    transition: background-color 0.2s;
+}
+
+.related-item:hover {
+    background: #e9ecef;
+}
+
+@media print {
+    .btn, .alert, .card-header, nav, footer {
+        display: none !important;
+    }
+
+    #printVersion {
+        display: block !important;
+    }
+
+    body * {
+        visibility: hidden;
+    }
+
+    #printVersion, #printVersion * {
+        visibility: visible;
+    }
+
+    #printVersion {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+    }
+}
+
+.access-log table {
+    font-size: 0.9em;
+}
+
+.card {
+    border: none;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.badge {
+    font-size: 0.8em;
+}
+</style>
+
+<script>
+function editRecord() {
+    if (confirm('Edit this medical record? Changes will be logged for audit purposes.')) {
+        alert('Edit record functionality would open here.');
+    }
+}
+
+function printRecord() {
+    window.print();
+}
+
+function decryptField(fieldName) {
+    // Simulate decryption process
+    const button = event.target;
+    const content = button.closest('.encrypted-content');
+
+    // Show loading state
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Decrypting...';
+    button.disabled = true;
+
+    // Simulate decryption delay
+    setTimeout(() => {
+        // Replace encrypted placeholder with decrypted content
+        const mockContent = {
+            'diagnosis': 'Patient presents with acute bronchitis. Symptoms include persistent cough, mild fever, and chest congestion. Physical examination reveals clear lungs with no signs of pneumonia. Vital signs are stable.',
+            'treatment': 'Prescribed bronchodilator inhaler for symptom relief. Recommended increased fluid intake and rest. Follow-up appointment scheduled in 1 week if symptoms persist. Patient educated on proper inhaler technique.',
+            'notes': 'Patient is responsive to treatment. No known drug allergies. Previous history of seasonal allergies. Advised to avoid known triggers and maintain good hygiene practices.'
+        };
+
+        content.innerHTML = `
+            <div class="decrypted-content">
+                <i class="fas fa-unlock text-success me-2"></i>
+                <span class="badge bg-success mb-2">Decrypted</span>
+                <div class="content-text">
+                    ${mockContent[fieldName]}
+                </div>
+            </div>
+        `;
+
+        // Log the decryption event
+        console.log('Field decrypted:', fieldName, 'by user:', '{{ user.username }}');
+
+        // Show success message
+        const alert = document.createElement('div');
+        alert.className = 'alert alert-success alert-dismissible fade show mt-2';
+        alert.innerHTML = `
+            <i class="fas fa-unlock"></i>
+            ${fieldName.charAt(0).toUpperCase() + fieldName.slice(1)} successfully decrypted. Access logged.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        content.parentNode.insertBefore(alert, content.nextSibling);
+
+        // Auto-remove alert after 3 seconds
+        setTimeout(() => {
+            if (alert.parentNode) {
+                alert.remove();
+            }
+        }, 3000);
+
+    }, 1500);
+}
+
+function viewPatientHistory() {
+    alert('View complete patient history functionality would open here.');
+}
+
+function contactPatient() {
+    alert('Contact patient functionality would open here.');
+}
+
+function createNewRecord() {
+    window.location.href = '{% url "create_medical_record" %}?patient={{ record.patient.patient_id }}';
+}
+
+function createPrescription() {
+    window.location.href = '{% url "create_prescription" %}?patient={{ record.patient.patient_id }}';
+}
+
+function scheduleFollowUp() {
+    alert('Schedule follow-up appointment functionality would open here.');
+}
+
+function requestTests() {
+    alert('Request lab tests functionality would open here.');
+}
+
+function viewPrescriptions() {
+    alert('View related prescriptions functionality would open here.');
+}
+
+function viewLabResults() {
+    alert('View lab results functionality would open here.');
+}
+
+// Auto-decrypt fields if user has appropriate permissions
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if fields should be auto-decrypted based on user permissions
+    {% if diagnosis %}
+        // Field already decrypted server-side
+        console.log('Fields pre-decrypted due to user permissions');
+    {% endif %}
+
+    // Set up automatic session timeout warning
+    let sessionTimeout = setTimeout(() => {
+        if (confirm('Your session will expire soon. Continue viewing this record?')) {
+            // Reset timeout
+            clearTimeout(sessionTimeout);
+            // In real implementation, this would refresh the session
+        } else {
+            window.location.href = '{% url "dashboard" %}';
+        }
+    }, 1800000); // 30 minutes
+});
+
+// Prevent unauthorized screenshots (basic deterrent)
+document.addEventListener('keyup', (e) => {
+    if (e.key === 'PrintScreen') {
+        alert('Screenshots of medical records are monitored for HIPAA compliance.');
+    }
+});
+
+// Log page view for audit trail
+console.log('Medical record viewed:', '{{ record.record_id }}', 'by:', '{{ user.username }}', 'at:', new Date().toISOString());
+</script>
+{% endblock %}

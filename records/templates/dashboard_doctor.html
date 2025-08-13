@@ -1,0 +1,301 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-user-md text-primary"></i> Doctor Dashboard</h2>
+    <div>
+        <span class="badge bg-primary fs-6">{{ user.get_full_name|default:user.username }}</span>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-2x mb-2"></i>
+                <h4>{{ patients.count|default:0 }}</h4>
+                <p class="mb-0">Total Patients</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-file-medical fa-2x mb-2"></i>
+                <h4>{{ recent_records.count|default:0 }}</h4>
+                <p class="mb-0">Recent Records</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-prescription-bottle fa-2x mb-2"></i>
+                <h4>{{ prescriptions_today|default:0 }}</h4>
+                <p class="mb-0">Prescriptions Today</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-calendar-check fa-2x mb-2"></i>
+                <h4>{{ appointments_today|default:0 }}</h4>
+                <p class="mb-0">Appointments Today</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Recent Medical Records -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-file-medical"></i> Recent Medical Records</h5>
+                <a href="{% url 'create_medical_record' %}" class="btn btn-primary btn-sm">
+                    <i class="fas fa-plus"></i> New Record
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_records %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Patient</th>
+                                    <th>Date</th>
+                                    <th>Diagnosis</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in recent_records %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ record.patient.first_name }} {{ record.patient.last_name }}</strong><br>
+                                            <small class="text-muted">ID: {{ record.patient.patient_id }}</small>
+                                        </td>
+                                        <td>{{ record.created_at|date:"M d, Y" }}<br>
+                                            <small class="text-muted">{{ record.created_at|time:"H:i" }}</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-secondary">Encrypted</span>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'medical_record_detail' record.record_id %}"
+                                               class="btn btn-sm btn-outline-primary">
+                                                <i class="fas fa-eye"></i> View
+                                            </a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-file-medical fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No medical records yet</h5>
+                        <p class="text-muted">Start by creating your first medical record.</p>
+                        <a href="{% url 'create_medical_record' %}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Create First Record
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-bolt"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'create_medical_record' %}" class="btn btn-primary">
+                        <i class="fas fa-file-medical"></i> Create Medical Record
+                    </a>
+                    <a href="{% url 'create_prescription' %}" class="btn btn-success">
+                        <i class="fas fa-prescription-bottle"></i> Write Prescription
+                    </a>
+                    <a href="{% url 'patient_list' %}" class="btn btn-info">
+                        <i class="fas fa-users"></i> View All Patients
+                    </a>
+                    <button class="btn btn-warning" onclick="scheduleAppointment()">
+                        <i class="fas fa-calendar-plus"></i> Schedule Appointment
+                    </button>
+                    <button class="btn btn-secondary" onclick="generateReport()">
+                        <i class="fas fa-chart-line"></i> Generate Report
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Today's Schedule -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-calendar-day"></i> Today's Schedule</h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-time">09:00</div>
+                        <div class="timeline-content">
+                            <strong>John Doe</strong><br>
+                            <small class="text-muted">Annual Checkup</small>
+                        </div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-time">10:30</div>
+                        <div class="timeline-content">
+                            <strong>Jane Smith</strong><br>
+                            <small class="text-muted">Follow-up</small>
+                        </div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-time">14:00</div>
+                        <div class="timeline-content">
+                            <strong>Mike Johnson</strong><br>
+                            <small class="text-muted">Consultation</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Patient List -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-users"></i> Patient List ({{ patients.count }})</h5>
+                <button class="btn btn-success btn-sm" onclick="addNewPatient()">
+                    <i class="fas fa-user-plus"></i> Add Patient
+                </button>
+            </div>
+            <div class="card-body">
+                {% if patients %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Patient ID</th>
+                                    <th>Name</th>
+                                    <th>Date of Birth</th>
+                                    <th>Contact</th>
+                                    <th>Last Visit</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for patient in patients|slice:":10" %}
+                                    <tr>
+                                        <td><strong>{{ patient.patient_id }}</strong></td>
+                                        <td>
+                                            {{ patient.first_name }} {{ patient.last_name }}<br>
+                                            <small class="text-muted">{{ patient.date_of_birth|timesince }} old</small>
+                                        </td>
+                                        <td>{{ patient.date_of_birth }}</td>
+                                        <td>
+                                            {{ patient.phone }}<br>
+                                            <small class="text-muted">Emergency: {{ patient.emergency_contact }}</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-secondary">No visits</span>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" onclick="viewPatient('{{ patient.patient_id }}')">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button class="btn btn-outline-success" onclick="createRecord('{{ patient.patient_id }}')">
+                                                    <i class="fas fa-file-medical"></i>
+                                                </button>
+                                                <button class="btn btn-outline-warning" onclick="prescribe('{{ patient.patient_id }}')">
+                                                    <i class="fas fa-prescription"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if patients.count > 10 %}
+                        <div class="text-center mt-3">
+                            <a href="{% url 'patient_list' %}" class="btn btn-outline-primary">
+                                View All {{ patients.count }} Patients
+                            </a>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No patients found</h5>
+                        <p class="text-muted">Add your first patient to get started.</p>
+                        <button class="btn btn-success" onclick="addNewPatient()">
+                            <i class="fas fa-user-plus"></i> Add First Patient
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline {
+    position: relative;
+}
+.timeline-item {
+    display: flex;
+    margin-bottom: 15px;
+}
+.timeline-time {
+    min-width: 60px;
+    font-weight: bold;
+    color: #666;
+}
+.timeline-content {
+    flex: 1;
+    padding-left: 15px;
+    border-left: 2px solid #007bff;
+    margin-left: 5px;
+    padding-bottom: 10px;
+}
+</style>
+
+<script>
+function scheduleAppointment() {
+    alert('Appointment scheduling functionality would be implemented here.');
+}
+
+function generateReport() {
+    alert('Report generation functionality would be implemented here.');
+}
+
+function addNewPatient() {
+    alert('Add new patient functionality would be implemented here.');
+}
+
+function viewPatient(patientId) {
+    alert('View patient details for ID: ' + patientId);
+}
+
+function createRecord(patientId) {
+    // Redirect to create medical record with patient pre-selected
+    window.location.href = '{% url "create_medical_record" %}?patient=' + patientId;
+}
+
+function prescribe(patientId) {
+    // Redirect to create prescription with patient pre-selected
+    window.location.href = '{% url "create_prescription" %}?patient=' + patientId;
+}
+</script>
+{% endblock %}

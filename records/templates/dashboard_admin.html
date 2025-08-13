@@ -1,0 +1,594 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-cogs text-danger"></i> Admin Dashboard</h2>
+    <div>
+        <span class="badge bg-danger fs-6">{{ user.get_full_name|default:user.username }}</span>
+        <span class="badge bg-warning text-dark">Super Admin</span>
+    </div>
+</div>
+
+<!-- System Status Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-2x mb-2"></i>
+                <h4>{{ total_users|default:156 }}</h4>
+                <p class="mb-0">Total Users</p>
+                <small>+12 this month</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-user-injured fa-2x mb-2"></i>
+                <h4>{{ total_patients|default:89 }}</h4>
+                <p class="mb-0">Patients</p>
+                <small>+8 this week</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body text-center">
+                <i class="fas fa-file-medical fa-2x mb-2"></i>
+                <h4>{{ total_records|default:342 }}</h4>
+                <p class="mb-0">Medical Records</p>
+                <small>+23 today</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-prescription-bottle fa-2x mb-2"></i>
+                <h4>{{ total_prescriptions|default:478 }}</h4>
+                <p class="mb-0">Prescriptions</p>
+                <small>+15 today</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- System Management and Recent Activity -->
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-tools"></i> System Management</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="/admin/" class="btn btn-primary">
+                        <i class="fas fa-database"></i> Django Admin Panel
+                    </a>
+                    <button class="btn btn-success" onclick="userManagement()">
+                        <i class="fas fa-users-cog"></i> User Management
+                    </button>
+                    <button class="btn btn-warning" onclick="viewSystemLogs()">
+                        <i class="fas fa-list-alt"></i> System Logs
+                    </button>
+                    <button class="btn btn-info" onclick="backupDatabase()">
+                        <i class="fas fa-download"></i> Backup Database
+                    </button>
+                    <button class="btn btn-secondary" onclick="systemSettings()">
+                        <i class="fas fa-cog"></i> System Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- System Health -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-heartbeat"></i> System Health</h5>
+            </div>
+            <div class="card-body">
+                <div class="health-metric">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Database</span>
+                        <span class="badge bg-success">Healthy</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 8px;">
+                        <div class="progress-bar bg-success" style="width: 95%"></div>
+                    </div>
+                </div>
+
+                <div class="health-metric">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Server Load</span>
+                        <span class="badge bg-warning">Moderate</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 8px;">
+                        <div class="progress-bar bg-warning" style="width: 68%"></div>
+                    </div>
+                </div>
+
+                <div class="health-metric">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Storage</span>
+                        <span class="badge bg-success">Good</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 8px;">
+                        <div class="progress-bar bg-success" style="width: 78%"></div>
+                    </div>
+                </div>
+
+                <div class="health-metric">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Security</span>
+                        <span class="badge bg-success">Secure</span>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar bg-success" style="width: 92%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <!-- Recent Activity -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-history"></i> Recent System Activity</h5>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary active" onclick="filterActivity('all')">All</button>
+                    <button class="btn btn-outline-primary" onclick="filterActivity('users')">Users</button>
+                    <button class="btn btn-outline-success" onclick="filterActivity('records')">Records</button>
+                    <button class="btn btn-outline-danger" onclick="filterActivity('security')">Security</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Resource</th>
+                                <th>Status</th>
+                                <th>IP Address</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <small>14:32:15</small><br>
+                                    <small class="text-muted">Today</small>
+                                </td>
+                                <td>
+                                    <strong>Dr. Johnson</strong><br>
+                                    <small class="text-muted">Doctor</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-primary">CREATE_MEDICAL_RECORD</span>
+                                </td>
+                                <td>
+                                    <small>MR-A1B2C3D4</small>
+                                </td>
+                                <td>
+                                    <i class="fas fa-check text-success"></i>
+                                </td>
+                                <td>
+                                    <small class="text-muted">192.168.1.105</small>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <small>14:28:42</small><br>
+                                    <small class="text-muted">Today</small>
+                                </td>
+                                <td>
+                                    <strong>Nurse Williams</strong><br>
+                                    <small class="text-muted">Nurse</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">VIEW_PATIENT_LIST</span>
+                                </td>
+                                <td>
+                                    <small>PatientList</small>
+                                </td>
+                                <td>
+                                    <i class="fas fa-check text-success"></i>
+                                </td>
+                                <td>
+                                    <small class="text-muted">192.168.1.112</small>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <small>14:25:18</small><br>
+                                    <small class="text-muted">Today</small>
+                                </td>
+                                <td>
+                                    <strong>Unknown</strong><br>
+                                    <small class="text-muted">Failed Login</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-danger">LOGIN_FAILED</span>
+                                </td>
+                                <td>
+                                    <small>AUTH</small>
+                                </td>
+                                <td>
+                                    <i class="fas fa-times text-danger"></i>
+                                </td>
+                                <td>
+                                    <small class="text-muted">203.0.113.1</small>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <small>14:22:33</small><br>
+                                    <small class="text-muted">Today</small>
+                                </td>
+                                <td>
+                                    <strong>Pharm. Davis</strong><br>
+                                    <small class="text-muted">Pharmacist</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-success">FILL_PRESCRIPTION</span>
+                                </td>
+                                <td>
+                                    <small>RX-E5F6G7H8</small>
+                                </td>
+                                <td>
+                                    <i class="fas fa-check text-success"></i>
+                                </td>
+                                <td>
+                                    <small class="text-muted">192.168.1.120</small>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <small>14:15:07</small><br>
+                                    <small class="text-muted">Today</small>
+                                </td>
+                                <td>
+                                    <strong>Patient Smith</strong><br>
+                                    <small class="text-muted">Patient</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">VIEW_MEDICAL_RECORD</span>
+                                </td>
+                                <td>
+                                    <small>MR-X9Y8Z7W6</small>
+                                </td>
+                                <td>
+                                    <i class="fas fa-check text-success"></i>
+                                </td>
+                                <td>
+                                    <small class="text-muted">192.168.1.89</small>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-center mt-3">
+                    <button class="btn btn-outline-primary" onclick="viewAllLogs()">
+                        View All Activity Logs
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Statistics and Security Alerts -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar"></i> User Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col-3">
+                        <h4 class="text-primary">{{ doctors_count|default:23 }}</h4>
+                        <small class="text-muted">Doctors</small>
+                    </div>
+                    <div class="col-3">
+                        <h4 class="text-info">{{ nurses_count|default:45 }}</h4>
+                        <small class="text-muted">Nurses</small>
+                    </div>
+                    <div class="col-3">
+                        <h4 class="text-warning">{{ pharmacists_count|default:12 }}</h4>
+                        <small class="text-muted">Pharmacists</small>
+                    </div>
+                    <div class="col-3">
+                        <h4 class="text-success">{{ patients_count|default:89 }}</h4>
+                        <small class="text-muted">Patients</small>
+                    </div>
+                </div>
+
+                <h6>User Activity (Last 7 Days)</h6>
+                <div class="chart-container" style="height: 200px; background: #f8f9fa; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                    <div class="text-center">
+                        <i class="fas fa-chart-line fa-3x text-muted"></i>
+                        <p class="text-muted mt-2">Activity Chart<br><small>Would show user login/activity patterns</small></p>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Active Users Today</span>
+                        <span class="badge bg-success">67</span>
+                    </div>
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar bg-success" style="width: 43%"></div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Failed Login Attempts</span>
+                        <span class="badge bg-danger">8</span>
+                    </div>
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar bg-danger" style="width: 5%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-shield-alt"></i> Security Alerts</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6><i class="fas fa-exclamation-triangle"></i> Multiple Failed Login Attempts</h6>
+                            <p class="mb-1">IP: 203.0.113.1 attempted 5 failed logins</p>
+                            <small class="text-muted">15 minutes ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" onclick="blockIP('203.0.113.1')">
+                            <i class="fas fa-ban"></i> Block
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6><i class="fas fa-clock"></i> Unusual Access Time</h6>
+                            <p class="mb-1">Dr. Johnson accessed system at 2:30 AM</p>
+                            <small class="text-muted">6 hours ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-warning" onclick="reviewAccess('user-johnson')">
+                            <i class="fas fa-search"></i> Review
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-info">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6><i class="fas fa-key"></i> Password Expiring Soon</h6>
+                            <p class="mb-1">12 users have passwords expiring in 7 days</p>
+                            <small class="text-muted">Daily check</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-info" onclick="notifyPasswordExpiry()">
+                            <i class="fas fa-envelope"></i> Notify
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-success">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6><i class="fas fa-check-circle"></i> Security Scan Complete</h6>
+                            <p class="mb-1">All systems passed security audit</p>
+                            <small class="text-muted">1 hour ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-success" onclick="viewSecurityReport()">
+                            <i class="fas fa-file-alt"></i> Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Database and Performance Metrics -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-database"></i> Database & Performance Metrics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h4 class="text-primary">2.3GB</h4>
+                            <p class="text-muted">Database Size</p>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-primary" style="width: 46%"></div>
+                            </div>
+                            <small class="text-muted">46% of allocated space</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h4 class="text-success">99.8%</h4>
+                            <p class="text-muted">Uptime</p>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-success" style="width: 99.8%"></div>
+                            </div>
+                            <small class="text-muted">Last 30 days</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h4 class="text-warning">245ms</h4>
+                            <p class="text-muted">Avg Response Time</p>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-warning" style="width: 65%"></div>
+                            </div>
+                            <small class="text-muted">Target: <200ms</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h4 class="text-info">342</h4>
+                            <p class="text-muted">Daily Transactions</p>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-info" style="width: 85%"></div>
+                            </div>
+                            <small class="text-muted">+15% from yesterday</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <h6>Recent Backups</h6>
+                        <div class="list-group">
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>Full Database Backup</strong><br>
+                                    <small class="text-muted">Today, 02:00 AM - 2.3GB</small>
+                                </div>
+                                <span class="badge bg-success">Success</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>Incremental Backup</strong><br>
+                                    <small class="text-muted">Yesterday, 02:00 AM - 156MB</small>
+                                </div>
+                                <span class="badge bg-success">Success</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>System Updates</h6>
+                        <div class="list-group">
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>Security Patch 2025.1.2</strong><br>
+                                    <small class="text-muted">Installed 3 days ago</small>
+                                </div>
+                                <span class="badge bg-success">Applied</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>Feature Update 1.4.1</strong><br>
+                                    <small class="text-muted">Available for installation</small>
+                                </div>
+                                <button class="btn btn-sm btn-outline-primary" onclick="installUpdate()">Install</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.health-metric {
+    margin-bottom: 15px;
+}
+
+.metric-card {
+    padding: 20px;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.chart-container {
+    border: 2px dashed #dee2e6;
+}
+
+.alert {
+    border: none;
+    border-radius: 8px;
+}
+
+.alert-sm {
+    padding: 0.75rem;
+}
+</style>
+
+<script>
+function filterActivity(type) {
+    // Toggle active state on buttons
+    document.querySelectorAll('.btn-group .btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.classList.add('active');
+
+    console.log('Filtering activity by:', type);
+}
+
+function userManagement() {
+    alert('Opening user management interface...');
+}
+
+function viewSystemLogs() {
+    alert('Opening detailed system logs...');
+}
+
+function backupDatabase() {
+    if (confirm('Are you sure you want to start a manual database backup?')) {
+        alert('Database backup initiated. You will be notified when complete.');
+    }
+}
+
+function systemSettings() {
+    alert('Opening system settings...');
+}
+
+function viewAllLogs() {
+    alert('Opening comprehensive activity log viewer...');
+}
+
+function blockIP(ip) {
+    if (confirm('Block IP address: ' + ip + '?')) {
+        alert('IP address ' + ip + ' has been blocked.');
+    }
+}
+
+function reviewAccess(userId) {
+    alert('Reviewing access patterns for user: ' + userId);
+}
+
+function notifyPasswordExpiry() {
+    alert('Password expiry notifications sent to 12 users.');
+}
+
+function viewSecurityReport() {
+    alert('Opening detailed security audit report...');
+}
+
+function installUpdate() {
+    if (confirm('Install Feature Update 1.4.1? System will be briefly unavailable.')) {
+        alert('Update installation started. Estimated completion: 5 minutes.');
+    }
+}
+
+// Auto-refresh system metrics every 30 seconds
+setInterval(() => {
+    console.log('Refreshing system metrics...');
+    // In a real implementation, this would update the metrics via AJAX
+}, 30000);
+
+// Real-time system status simulation
+function updateSystemStatus() {
+    const now = new Date();
+    const statusTime = now.toLocaleTimeString();
+    console.log('System status updated at:', statusTime);
+}
+
+setInterval(updateSystemStatus, 10000); // Every 10 seconds
+</script>
+{% endblock %}

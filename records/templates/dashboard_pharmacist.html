@@ -1,0 +1,589 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-pills text-warning"></i> Pharmacist Dashboard</h2>
+    <div>
+        <span class="badge bg-warning text-dark fs-6">{{ user.get_full_name|default:user.username }}</span>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body text-center">
+                <i class="fas fa-prescription-bottle fa-2x mb-2"></i>
+                <h4>{{ prescriptions.count|default:0 }}</h4>
+                <p class="mb-0">Pending Prescriptions</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-check-circle fa-2x mb-2"></i>
+                <h4>{{ filled_today|default:24 }}</h4>
+                <p class="mb-0">Filled Today</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                <h4>{{ drug_interactions|default:3 }}</h4>
+                <p class="mb-0">Drug Interactions</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-boxes fa-2x mb-2"></i>
+                <h4>{{ low_stock|default:7 }}</h4>
+                <p class="mb-0">Low Stock Items</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Pending Prescriptions -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-prescription"></i> Pending Prescriptions</h5>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary active" onclick="filterPrescriptions('all')">All</button>
+                    <button class="btn btn-outline-warning" onclick="filterPrescriptions('urgent')">Urgent</button>
+                    <button class="btn btn-outline-danger" onclick="filterPrescriptions('interactions')">Interactions</button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if prescriptions %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Prescription ID</th>
+                                    <th>Patient</th>
+                                    <th>Doctor</th>
+                                    <th>Medication</th>
+                                    <th>Date Prescribed</th>
+                                    <th>Priority</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for prescription in prescriptions|slice:":10" %}
+                                    <tr class="prescription-row" data-priority="normal">
+                                        <td>
+                                            <strong>{{ prescription.prescription_id }}</strong><br>
+                                            <small class="text-muted">{{ prescription.prescribed_date|timesince }} ago</small>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <i class="fas fa-user-circle fa-lg text-secondary me-2"></i>
+                                                <div>
+                                                    <strong>{{ prescription.patient.first_name }} {{ prescription.patient.last_name }}</strong><br>
+                                                    <small class="text-muted">ID: {{ prescription.patient.patient_id }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <strong>{{ prescription.doctor.user.first_name }} {{ prescription.doctor.user.last_name }}</strong><br>
+                                            <small class="text-muted">{{ prescription.doctor.specialization }}</small>
+                                        </td>
+                                        <td>
+                                            <div class="medication-info">
+                                                <span class="badge bg-secondary">Encrypted</span><br>
+                                                <small class="text-muted">
+                                                    <i class="fas fa-pills"></i> {{ prescription.frequency }}<br>
+                                                    <i class="fas fa-calendar"></i> {{ prescription.duration }}
+                                                </small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {{ prescription.prescribed_date|date:"M d, Y" }}<br>
+                                            <small class="text-muted">{{ prescription.prescribed_date|time:"H:i" }}</small>
+                                        </td>
+                                        <td>
+                                            {% if forloop.counter <= 2 %}
+                                                <span class="badge bg-danger">Urgent</span>
+                                            {% elif forloop.counter <= 5 %}
+                                                <span class="badge bg-warning">Normal</span>
+                                            {% else %}
+                                                <span class="badge bg-success">Low</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" onclick="viewPrescription('{{ prescription.prescription_id }}')" title="View Details">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button class="btn btn-success" onclick="fillPrescription('{{ prescription.prescription_id }}')" title="Fill Prescription">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                                <button class="btn btn-outline-warning" onclick="checkInteractions('{{ prescription.prescription_id }}')" title="Check Interactions">
+                                                    <i class="fas fa-exclamation-triangle"></i>
+                                                </button>
+                                                <button class="btn btn-outline-info" onclick="contactDoctor('{{ prescription.doctor.user.id }}')" title="Contact Doctor">
+                                                    <i class="fas fa-phone"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if prescriptions.count > 10 %}
+                        <div class="text-center mt-3">
+                            <button class="btn btn-outline-primary" onclick="loadMorePrescriptions()">
+                                Load More Prescriptions ({{ prescriptions.count|add:"-10" }} remaining)
+                            </button>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-prescription-bottle fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No pending prescriptions</h5>
+                        <p class="text-muted">All prescriptions have been processed.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions & Alerts -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-bolt"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary" onclick="processQueue()">
+                        <i class="fas fa-list"></i> Process Queue
+                    </button>
+                    <button class="btn btn-success" onclick="inventoryCheck()">
+                        <i class="fas fa-boxes"></i> Inventory Check
+                    </button>
+                    <button class="btn btn-warning" onclick="drugInteractionCheck()">
+                        <i class="fas fa-exclamation-triangle"></i> Interaction Check
+                    </button>
+                    <button class="btn btn-info" onclick="generateReport()">
+                        <i class="fas fa-chart-bar"></i> Daily Report
+                    </button>
+                    <button class="btn btn-secondary" onclick="orderSupplies()">
+                        <i class="fas fa-truck"></i> Order Supplies
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drug Interaction Alerts -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-exclamation-triangle text-danger"></i> Drug Interaction Alerts</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger alert-sm">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>RX-A1B2C3D4</strong><br>
+                            <small>Warfarin + Aspirin interaction</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" onclick="reviewInteraction('RX-A1B2C3D4')">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning alert-sm">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>RX-E5F6G7H8</strong><br>
+                            <small>Dosage verification needed</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-warning" onclick="verifyDosage('RX-E5F6G7H8')">
+                            <i class="fas fa-check"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-info alert-sm">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>RX-I9J0K1L2</strong><br>
+                            <small>Patient allergy check required</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-info" onclick="checkAllergies('RX-I9J0K1L2')">
+                            <i class="fas fa-allergies"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Alerts -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-boxes text-info"></i> Low Stock Alerts</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <div>
+                            <strong>Amoxicillin 500mg</strong><br>
+                            <small class="text-danger">5 units remaining</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="orderMedication('amoxicillin-500')">
+                            <i class="fas fa-shopping-cart"></i>
+                        </button>
+                    </div>
+
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <div>
+                            <strong>Lisinopril 10mg</strong><br>
+                            <small class="text-warning">12 units remaining</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="orderMedication('lisinopril-10')">
+                            <i class="fas fa-shopping-cart"></i>
+                        </button>
+                    </div>
+
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <div>
+                            <strong>Metformin 850mg</strong><br>
+                            <small class="text-warning">8 units remaining</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="orderMedication('metformin-850')">
+                            <i class="fas fa-shopping-cart"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity & Statistics -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Recent Activity</h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-time">14:30</div>
+                        <div class="timeline-content">
+                            <strong>Prescription Filled</strong><br>
+                            <small class="text-muted">RX-M3N4O5P6 - Jane Smith - Insulin</small>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-time">14:15</div>
+                        <div class="timeline-content">
+                            <strong>Drug Interaction Check</strong><br>
+                            <small class="text-muted">RX-Q7R8S9T0 - Reviewed and approved</small>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-time">13:45</div>
+                        <div class="timeline-content">
+                            <strong>Prescription Filled</strong><br>
+                            <small class="text-muted">RX-U1V2W3X4 - John Doe - Antibiotics</small>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-time">13:20</div>
+                        <div class="timeline-content">
+                            <strong>Doctor Consultation</strong><br>
+                            <small class="text-muted">Dr. Johnson - Dosage clarification</small>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-time">12:50</div>
+                        <div class="timeline-content">
+                            <strong>Inventory Updated</strong><br>
+                            <small class="text-muted">Received shipment - 50 medications</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-pie"></i> Daily Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col-4">
+                        <h4 class="text-success">24</h4>
+                        <small class="text-muted">Filled</small>
+                    </div>
+                    <div class="col-4">
+                        <h4 class="text-warning">{{ prescriptions.count|default:8 }}</h4>
+                        <small class="text-muted">Pending</small>
+                    </div>
+                    <div class="col-4">
+                        <h4 class="text-info">3</h4>
+                        <small class="text-muted">Consultations</small>
+                    </div>
+                </div>
+
+                <div class="progress mb-3">
+                    <div class="progress-bar bg-success" style="width: 75%">75% Completed</div>
+                </div>
+
+                <h6>Most Dispensed Medications Today</h6>
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between px-0">
+                        <span>Amoxicillin</span>
+                        <span class="badge bg-primary">8</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between px-0">
+                        <span>Lisinopril</span>
+                        <span class="badge bg-primary">6</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between px-0">
+                        <span>Metformin</span>
+                        <span class="badge bg-primary">5</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between px-0">
+                        <span>Atorvastatin</span>
+                        <span class="badge bg-primary">3</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Prescription Processing Modal -->
+<div class="modal fade" id="prescriptionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-prescription-bottle"></i> Process Prescription
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Patient Information</h6>
+                        <p><strong>Name:</strong> <span id="patientName">Loading...</span></p>
+                        <p><strong>DOB:</strong> <span id="patientDOB">Loading...</span></p>
+                        <p><strong>Allergies:</strong> <span id="patientAllergies">None known</span></p>
+                        <p><strong>Insurance:</strong> <span id="patientInsurance">Blue Cross</span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Prescription Details</h6>
+                        <p><strong>Medication:</strong> <span id="medicationName">Loading...</span></p>
+                        <p><strong>Dosage:</strong> <span id="medicationDosage">Loading...</span></p>
+                        <p><strong>Frequency:</strong> <span id="medicationFrequency">Loading...</span></p>
+                        <p><strong>Duration:</strong> <span id="medicationDuration">Loading...</span></p>
+                    </div>
+                </div>
+
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle"></i> Drug Interaction Check</h6>
+                    <p class="mb-0">No known interactions found with patient's current medications.</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="pharmacistNotes" class="form-label">Pharmacist Notes</label>
+                    <textarea class="form-control" id="pharmacistNotes" rows="3"
+                              placeholder="Add any notes or instructions for the patient..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning" onclick="requestClarification()">
+                    <i class="fas fa-question-circle"></i> Request Clarification
+                </button>
+                <button type="button" class="btn btn-success" onclick="confirmFillPrescription()">
+                    <i class="fas fa-check"></i> Fill Prescription
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.alert-sm {
+    padding: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.timeline {
+    position: relative;
+    padding-left: 20px;
+}
+
+.timeline-item {
+    display: flex;
+    margin-bottom: 15px;
+    position: relative;
+}
+
+.timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -25px;
+    top: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #007bff;
+}
+
+.timeline-time {
+    min-width: 60px;
+    font-weight: bold;
+    color: #666;
+    font-size: 0.9em;
+}
+
+.timeline-content {
+    flex: 1;
+    padding-left: 15px;
+}
+
+.medication-info .badge {
+    display: inline-block;
+    margin-bottom: 5px;
+}
+
+.prescription-row:hover {
+    background-color: #f8f9fa;
+}
+
+.progress {
+    height: 8px;
+}
+
+.list-group-item {
+    border: none;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.list-group-item:last-child {
+    border-bottom: none;
+}
+</style>
+
+<script>
+function filterPrescriptions(status) {
+    // Toggle active state on buttons
+    document.querySelectorAll('.btn-group .btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.classList.add('active');
+
+    // Filter logic would go here
+    console.log('Filtering prescriptions by:', status);
+}
+
+function viewPrescription(prescriptionId) {
+    // Load prescription details into modal
+    document.getElementById('patientName').textContent = 'John Doe';
+    document.getElementById('patientDOB').textContent = '1980-05-15';
+    document.getElementById('medicationName').textContent = 'Amoxicillin 500mg';
+    document.getElementById('medicationDosage').textContent = '500mg';
+    document.getElementById('medicationFrequency').textContent = 'Three times daily';
+    document.getElementById('medicationDuration').textContent = '7 days';
+
+    // Show modal
+    new bootstrap.Modal(document.getElementById('prescriptionModal')).show();
+}
+
+function fillPrescription(prescriptionId) {
+    if (confirm('Are you sure you want to fill this prescription?')) {
+        // Fill prescription logic
+        alert('Prescription ' + prescriptionId + ' has been filled successfully!');
+        // Remove from pending list or update status
+        location.reload();
+    }
+}
+
+function checkInteractions(prescriptionId) {
+    alert('Checking drug interactions for prescription: ' + prescriptionId);
+}
+
+function contactDoctor(doctorId) {
+    alert('Contacting doctor with ID: ' + doctorId);
+}
+
+function loadMorePrescriptions() {
+    alert('Loading more prescriptions...');
+}
+
+function processQueue() {
+    alert('Processing prescription queue...');
+}
+
+function inventoryCheck() {
+    alert('Running inventory check...');
+}
+
+function drugInteractionCheck() {
+    alert('Running comprehensive drug interaction check...');
+}
+
+function generateReport() {
+    alert('Generating daily pharmacy report...');
+}
+
+function orderSupplies() {
+    alert('Opening supply ordering system...');
+}
+
+function reviewInteraction(prescriptionId) {
+    alert('Reviewing drug interaction for: ' + prescriptionId);
+}
+
+function verifyDosage(prescriptionId) {
+    alert('Verifying dosage for: ' + prescriptionId);
+}
+
+function checkAllergies(prescriptionId) {
+    alert('Checking patient allergies for: ' + prescriptionId);
+}
+
+function orderMedication(medicationId) {
+    alert('Ordering medication: ' + medicationId);
+}
+
+function requestClarification() {
+    alert('Clarification request sent to prescribing doctor.');
+    bootstrap.Modal.getInstance(document.getElementById('prescriptionModal')).hide();
+}
+
+function confirmFillPrescription() {
+    const notes = document.getElementById('pharmacistNotes').value;
+    alert('Prescription filled successfully! Notes: ' + (notes || 'None'));
+    bootstrap.Modal.getInstance(document.getElementById('prescriptionModal')).hide();
+    location.reload();
+}
+
+// Auto-refresh pending prescriptions every 5 minutes
+setInterval(() => {
+    console.log('Auto-refreshing prescription list...');
+    // location.reload();
+}, 300000);
+</script>
+{% endblock %}

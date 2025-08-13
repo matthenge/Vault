@@ -1,0 +1,496 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-user-nurse text-info"></i> Nurse Dashboard</h2>
+    <div>
+        <span class="badge bg-info fs-6">{{ user.get_full_name|default:user.username }}</span>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-2x mb-2"></i>
+                <h4>{{ patients.count|default:0 }}</h4>
+                <p class="mb-0">Active Patients</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-thermometer fa-2x mb-2"></i>
+                <h4>{{ vitals_pending|default:12 }}</h4>
+                <p class="mb-0">Vitals Pending</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-syringe fa-2x mb-2"></i>
+                <h4>{{ medications_due|default:8 }}</h4>
+                <p class="mb-0">Medications Due</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                <h4>{{ alerts|default:3 }}</h4>
+                <p class="mb-0">Priority Alerts</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Patient List -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-users"></i> Patient List</h5>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary active" onclick="filterPatients('all')">All</button>
+                    <button class="btn btn-outline-warning" onclick="filterPatients('pending')">Pending Care</button>
+                    <button class="btn btn-outline-danger" onclick="filterPatients('critical')">Critical</button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if patients %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Patient</th>
+                                    <th>Room</th>
+                                    <th>Condition</th>
+                                    <th>Last Vitals</th>
+                                    <th>Emergency Contact</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for patient in patients|slice:":15" %}
+                                    <tr class="patient-row" data-status="stable">
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="patient-avatar me-2">
+                                                    <i class="fas fa-user-circle fa-2x text-secondary"></i>
+                                                </div>
+                                                <div>
+                                                    <strong>{{ patient.first_name }} {{ patient.last_name }}</strong><br>
+                                                    <small class="text-muted">ID: {{ patient.patient_id }}</small><br>
+                                                    <small class="text-muted">DOB: {{ patient.date_of_birth }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-primary">Room {{ forloop.counter|add:100 }}</span><br>
+                                            <small class="text-muted">Ward A</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-success">Stable</span><br>
+                                            <small class="text-muted">General Care</small>
+                                        </td>
+                                        <td>
+                                            <small class="text-muted">
+                                                BP: 120/80<br>
+                                                Temp: 98.6°F<br>
+                                                <em>2 hours ago</em>
+                                            </small>
+                                        </td>
+                                        <td>
+                                            <strong>{{ patient.emergency_contact }}</strong><br>
+                                            <small class="text-muted">{{ patient.phone }}</small>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" onclick="viewPatient('{{ patient.patient_id }}')" title="View Details">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button class="btn btn-outline-success" onclick="recordVitals('{{ patient.patient_id }}')" title="Record Vitals">
+                                                    <i class="fas fa-thermometer"></i>
+                                                </button>
+                                                <button class="btn btn-outline-warning" onclick="administerMeds('{{ patient.patient_id }}')" title="Medications">
+                                                    <i class="fas fa-pills"></i>
+                                                </button>
+                                                <button class="btn btn-outline-info" onclick="updateNotes('{{ patient.patient_id }}')" title="Nursing Notes">
+                                                    <i class="fas fa-sticky-note"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if patients.count > 15 %}
+                        <div class="text-center mt-3">
+                            <a href="{% url 'patient_list' %}" class="btn btn-outline-primary">
+                                View All {{ patients.count }} Patients
+                            </a>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No patients assigned</h5>
+                        <p class="text-muted">No patients are currently assigned to your care.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions & Alerts -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-bolt"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary" onclick="recordVitalsAll()">
+                        <i class="fas fa-thermometer"></i> Record Vitals
+                    </button>
+                    <button class="btn btn-success" onclick="medicationRounds()">
+                        <i class="fas fa-pills"></i> Medication Rounds
+                    </button>
+                    <a href="{% url 'patient_list' %}" class="btn btn-info">
+                        <i class="fas fa-users"></i> View All Patients
+                    </button>
+                    <button class="btn btn-warning" onclick="generateNursingReport()">
+                        <i class="fas fa-chart-line"></i> Nursing Report
+                    </button>
+                    <button class="btn btn-secondary" onclick="handoffReport()">
+                        <i class="fas fa-hand-holding"></i> Shift Handoff
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Priority Alerts -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-bell text-danger"></i> Priority Alerts</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger alert-sm">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>Room 105</strong><br>
+                            <small>High BP - John Doe</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning alert-sm">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>Room 108</strong><br>
+                            <small>Medication Due - Jane Smith</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-warning">
+                            <i class="fas fa-pills"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-info alert-sm">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>Room 112</strong><br>
+                            <small>Vitals Check Due - Mike Johnson</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-info">
+                            <i class="fas fa-thermometer"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shift Information -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-clock"></i> Shift Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h6 class="text-primary">Current Shift</h6>
+                        <p class="mb-1"><strong>Day Shift</strong></p>
+                        <small class="text-muted">7:00 AM - 7:00 PM</small>
+                    </div>
+                    <div class="col-6">
+                        <h6 class="text-success">Time Left</h6>
+                        <p class="mb-1"><strong id="timeLeft">6h 30m</strong></p>
+                        <small class="text-muted">Until handoff</small>
+                    </div>
+                </div>
+                <hr>
+                <div class="text-center">
+                    <h6>Next Shift Nurse</h6>
+                    <p class="mb-1"><strong>Sarah Williams</strong></p>
+                    <small class="text-muted">Night Shift Supervisor</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tasks and Medications Schedule -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-tasks"></i> Today's Tasks</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-thermometer text-primary"></i>
+                            <strong>Vitals Round - Ward A</strong><br>
+                            <small class="text-muted">15 patients remaining</small>
+                        </div>
+                        <div>
+                            <span class="badge bg-warning">In Progress</span>
+                            <button class="btn btn-sm btn-outline-primary ms-2">
+                                <i class="fas fa-play"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-pills text-success"></i>
+                            <strong>Medication Administration</strong><br>
+                            <small class="text-muted">8 patients scheduled</small>
+                        </div>
+                        <div>
+                            <span class="badge bg-success">Completed</span>
+                            <button class="btn btn-sm btn-outline-success ms-2">
+                                <i class="fas fa-check"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-notes-medical text-info"></i>
+                            <strong>Nursing Documentation</strong><br>
+                            <small class="text-muted">Update patient notes</small>
+                        </div>
+                        <div>
+                            <span class="badge bg-secondary">Pending</span>
+                            <button class="btn btn-sm btn-outline-secondary ms-2">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-hand-holding text-warning"></i>
+                            <strong>Shift Handoff Report</strong><br>
+                            <small class="text-muted">Prepare for next shift</small>
+                        </div>
+                        <div>
+                            <span class="badge bg-secondary">Pending</span>
+                            <button class="btn btn-sm btn-outline-secondary ms-2">
+                                <i class="fas fa-file-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-calendar-day"></i> Medication Schedule</h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    <div class="timeline-item completed">
+                        <div class="timeline-time">08:00</div>
+                        <div class="timeline-content">
+                            <strong>Morning Medications</strong><br>
+                            <small class="text-success">
+                                <i class="fas fa-check-circle"></i> Completed (12/12 patients)
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item completed">
+                        <div class="timeline-time">12:00</div>
+                        <div class="timeline-content">
+                            <strong>Lunch Medications</strong><br>
+                            <small class="text-success">
+                                <i class="fas fa-check-circle"></i> Completed (8/8 patients)
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item current">
+                        <div class="timeline-time">16:00</div>
+                        <div class="timeline-content">
+                            <strong>Afternoon Medications</strong><br>
+                            <small class="text-warning">
+                                <i class="fas fa-clock"></i> In Progress (5/10 patients)
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-time">20:00</div>
+                        <div class="timeline-content">
+                            <strong>Evening Medications</strong><br>
+                            <small class="text-muted">
+                                <i class="fas fa-clock"></i> Scheduled (15 patients)
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.alert-sm {
+    padding: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.timeline {
+    position: relative;
+    padding-left: 20px;
+}
+
+.timeline-item {
+    display: flex;
+    margin-bottom: 20px;
+    position: relative;
+}
+
+.timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -25px;
+    top: 5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #dee2e6;
+}
+
+.timeline-item.completed::before {
+    background-color: #28a745;
+}
+
+.timeline-item.current::before {
+    background-color: #ffc107;
+    animation: pulse 2s infinite;
+}
+
+.timeline-time {
+    min-width: 60px;
+    font-weight: bold;
+    color: #666;
+}
+
+.timeline-content {
+    flex: 1;
+    padding-left: 15px;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+}
+
+.patient-avatar {
+    display: flex;
+    align-items: center;
+}
+</style>
+
+<script>
+function filterPatients(status) {
+    // Toggle active state on buttons
+    document.querySelectorAll('.btn-group .btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.classList.add('active');
+
+    // Filter logic would go here
+    console.log('Filtering patients by:', status);
+}
+
+function viewPatient(patientId) {
+    alert('View patient details for ID: ' + patientId);
+}
+
+function recordVitals(patientId) {
+    alert('Record vitals for patient ID: ' + patientId);
+}
+
+function administerMeds(patientId) {
+    alert('Administer medications for patient ID: ' + patientId);
+}
+
+function updateNotes(patientId) {
+    alert('Update nursing notes for patient ID: ' + patientId);
+}
+
+function recordVitalsAll() {
+    alert('Record vitals for all patients functionality would be implemented here.');
+}
+
+function medicationRounds() {
+    alert('Medication rounds functionality would be implemented here.');
+}
+
+function generateNursingReport() {
+    alert('Generate nursing report functionality would be implemented here.');
+}
+
+function handoffReport() {
+    alert('Shift handoff report functionality would be implemented here.');
+}
+
+// Update time left in shift
+function updateTimeLeft() {
+    const now = new Date();
+    const shiftEnd = new Date();
+    shiftEnd.setHours(19, 0, 0, 0); // 7 PM
+
+    if (shiftEnd <= now) {
+        shiftEnd.setDate(shiftEnd.getDate() + 1);
+    }
+
+    const diff = shiftEnd - now;
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+    document.getElementById('timeLeft').textContent = `${hours}h ${minutes}m`;
+}
+
+// Update time every minute
+setInterval(updateTimeLeft, 60000);
+updateTimeLeft();
+</script>
+{% endblock %}

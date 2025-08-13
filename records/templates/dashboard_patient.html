@@ -1,0 +1,485 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-user text-secondary"></i> Patient Portal</h2>
+    <div>
+        <span class="badge bg-secondary fs-6">{{ user.get_full_name|default:user.username }}</span>
+    </div>
+</div>
+
+<!-- Welcome Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card bg-gradient" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <div class="card-body text-white">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h4><i class="fas fa-heart"></i> Welcome to Your Health Portal</h4>
+                        <p class="mb-0">Manage your medical records, prescriptions, and health information securely.</p>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        <i class="fas fa-user-shield fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-file-medical fa-2x text-primary mb-2"></i>
+                <h4>{{ medical_records.count|default:0 }}</h4>
+                <p class="text-muted mb-0">Medical Records</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-prescription-bottle fa-2x text-success mb-2"></i>
+                <h4>{{ prescriptions.count|default:0 }}</h4>
+                <p class="text-muted mb-0">Active Prescriptions</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-calendar-check fa-2x text-warning mb-2"></i>
+                <h4>{{ upcoming_appointments|default:2 }}</h4>
+                <p class="text-muted mb-0">Upcoming Appointments</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-heartbeat fa-2x text-danger mb-2"></i>
+                <h4>{{ health_alerts|default:0 }}</h4>
+                <p class="text-muted mb-0">Health Alerts</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Medical Records -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-file-medical"></i> My Medical Records</h5>
+                <button class="btn btn-sm btn-outline-primary" onclick="requestRecords()">
+                    <i class="fas fa-download"></i> Export
+                </button>
+            </div>
+            <div class="card-body">
+                {% if medical_records %}
+                    <div class="records-timeline">
+                        {% for record in medical_records|slice:":5" %}
+                            <div class="record-item">
+                                <div class="record-date">
+                                    <div class="date-day">{{ record.created_at|date:"d" }}</div>
+                                    <div class="date-month">{{ record.created_at|date:"M" }}</div>
+                                    <div class="date-year">{{ record.created_at|date:"Y" }}</div>
+                                </div>
+                                <div class="record-content">
+                                    <div class="card record-card">
+                                        <div class="card-body">
+                                            <h6 class="card-title">
+                                                <i class="fas fa-user-md text-primary"></i>
+                                                Dr. {{ record.doctor.user.first_name }} {{ record.doctor.user.last_name }}
+                                            </h6>
+                                            <p class="card-text">
+                                                <small class="text-muted">{{ record.doctor.specialization }}</small><br>
+                                                <span class="badge bg-light text-dark">{{ record.created_at|date:"M d, Y" }}</span>
+                                            </p>
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="{% url 'medical_record_detail' record.record_id %}"
+                                                   class="btn btn-outline-primary">
+                                                    <i class="fas fa-eye"></i> View
+                                                </a>
+                                                <button class="btn btn-outline-secondary" onclick="shareRecord('{{ record.record_id }}')">
+                                                    <i class="fas fa-share"></i> Share
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    {% if medical_records.count > 5 %}
+                        <div class="text-center mt-3">
+                            <button class="btn btn-outline-primary" onclick="viewAllRecords()">
+                                View All {{ medical_records.count }} Records
+                            </button>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-file-medical fa-3x text-muted mb-3"></i>
+                        <h6 class="text-muted">No medical records found</h6>
+                        <p class="text-muted">Your medical records will appear here after your next doctor visit.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Prescriptions -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-prescription-bottle"></i> My Prescriptions</h5>
+                <button class="btn btn-sm btn-outline-success" onclick="findPharmacy()">
+                    <i class="fas fa-map-marker-alt"></i> Find Pharmacy
+                </button>
+            </div>
+            <div class="card-body">
+                {% if prescriptions %}
+                    {% for prescription in prescriptions|slice:":5" %}
+                        <div class="prescription-item mb-3">
+                            <div class="card">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="prescription-info">
+                                            <h6 class="card-title">
+                                                <i class="fas fa-pills text-success"></i>
+                                                <span class="badge bg-secondary">Encrypted</span>
+                                            </h6>
+                                            <p class="mb-1">
+                                                <strong>Prescribed by:</strong>
+                                                Dr. {{ prescription.doctor.user.first_name }} {{ prescription.doctor.user.last_name }}
+                                            </p>
+                                            <p class="mb-1">
+                                                <strong>Frequency:</strong> {{ prescription.frequency }}
+                                            </p>
+                                            <p class="mb-1">
+                                                <strong>Duration:</strong> {{ prescription.duration }}
+                                            </p>
+                                            <small class="text-muted">
+                                                Prescribed: {{ prescription.prescribed_date|date:"M d, Y" }}
+                                            </small>
+                                        </div>
+                                        <div class="prescription-status">
+                                            {% if prescription.is_filled %}
+                                                <span class="badge bg-success">
+                                                    <i class="fas fa-check"></i> Filled
+                                                </span>
+                                                {% if prescription.filled_by %}
+                                                    <br><small class="text-muted">
+                                                        by {{ prescription.filled_by.user.first_name }} {{ prescription.filled_by.user.last_name }}
+                                                    </small>
+                                                {% endif %}
+                                            {% else %}
+                                                <span class="badge bg-warning">
+                                                    <i class="fas fa-clock"></i> Pending
+                                                </span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="prescription-actions mt-2">
+                                        <div class="btn-group btn-group-sm">
+                                            {% if not prescription.is_filled %}
+                                                <button class="btn btn-outline-primary" onclick="trackPrescription('{{ prescription.prescription_id }}')">
+                                                    <i class="fas fa-search"></i> Track
+                                                </button>
+                                            {% endif %}
+                                            <button class="btn btn-outline-secondary" onclick="refillRequest('{{ prescription.prescription_id }}')">
+                                                <i class="fas fa-redo"></i> Refill
+                                            </button>
+                                            <button class="btn btn-outline-info" onclick="medicationInfo('{{ prescription.prescription_id }}')">
+                                                <i class="fas fa-info"></i> Info
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                    {% if prescriptions.count > 5 %}
+                        <div class="text-center mt-3">
+                            <button class="btn btn-outline-success" onclick="viewAllPrescriptions()">
+                                View All {{ prescriptions.count }} Prescriptions
+                            </button>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-prescription-bottle fa-3x text-muted mb-3"></i>
+                        <h6 class="text-muted">No prescriptions found</h6>
+                        <p class="text-muted">Your prescriptions will appear here when doctors prescribe medications.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Upcoming Appointments & Health Tips -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-calendar-alt"></i> Upcoming Appointments</h5>
+            </div>
+            <div class="card-body">
+                <div class="appointment-item d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6><i class="fas fa-user-md text-primary"></i> Dr. Sarah Johnson</h6>
+                        <p class="mb-1">Annual Physical Examination</p>
+                        <small class="text-muted">
+                            <i class="fas fa-calendar"></i> Tomorrow, 10:00 AM<br>
+                            <i class="fas fa-map-marker-alt"></i> Main Hospital, Room 205
+                        </small>
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="rescheduleAppointment('apt-001')">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="appointment-item d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6><i class="fas fa-eye text-info"></i> Dr. Michael Chen</h6>
+                        <p class="mb-1">Eye Examination</p>
+                        <small class="text-muted">
+                            <i class="fas fa-calendar"></i> Next Week, Friday 2:30 PM<br>
+                            <i class="fas fa-map-marker-alt"></i> Eye Center, Suite 101
+                        </small>
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="rescheduleAppointment('apt-002')">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="text-center mt-3">
+                    <button class="btn btn-primary" onclick="scheduleAppointment()">
+                        <i class="fas fa-plus"></i> Schedule New Appointment
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-lightbulb"></i> Health Tips & Reminders</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-pills"></i> Medication Reminder</h6>
+                    <p class="mb-0">Remember to take your blood pressure medication with breakfast.</p>
+                </div>
+
+                <div class="alert alert-success">
+                    <h6><i class="fas fa-dumbbell"></i> Exercise Goal</h6>
+                    <p class="mb-0">Great job! You've completed 4 out of 5 workouts this week.</p>
+                </div>
+
+                <div class="alert alert-warning">
+                    <h6><i class="fas fa-calendar-check"></i> Checkup Due</h6>
+                    <p class="mb-0">Your annual blood work is due next month. Schedule an appointment soon.</p>
+                </div>
+
+                <div class="health-tip">
+                    <h6><i class="fas fa-heart text-danger"></i> Today's Health Tip</h6>
+                    <p class="mb-2">Drink at least 8 glasses of water daily to stay hydrated and support your overall health.</p>
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar bg-info" style="width: 65%"></div>
+                    </div>
+                    <small class="text-muted">5.2 / 8 glasses today</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-tools"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-2">
+                        <button class="btn btn-outline-primary w-100" onclick="updateProfile()">
+                            <i class="fas fa-user-edit"></i><br>Update Profile
+                        </button>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <button class="btn btn-outline-success w-100" onclick="requestRefill()">
+                            <i class="fas fa-redo"></i><br>Request Refill
+                        </button>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <button class="btn btn-outline-info w-100" onclick="messageDoctor()">
+                            <i class="fas fa-envelope"></i><br>Message Doctor
+                        </button>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <button class="btn btn-outline-warning w-100" onclick="downloadRecords()">
+                            <i class="fas fa-download"></i><br>Download Records
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.records-timeline {
+    position: relative;
+}
+
+.record-item {
+    display: flex;
+    margin-bottom: 20px;
+    position: relative;
+}
+
+.record-date {
+    min-width: 80px;
+    text-align: center;
+    padding: 10px;
+    margin-right: 20px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border-left: 4px solid #007bff;
+}
+
+.date-day {
+    font-size: 1.5em;
+    font-weight: bold;
+    color: #007bff;
+}
+
+.date-month, .date-year {
+    font-size: 0.9em;
+    color: #666;
+}
+
+.record-content {
+    flex: 1;
+}
+
+.record-card {
+    border-left: 3px solid #007bff;
+}
+
+.prescription-item {
+    border-left: 3px solid #28a745;
+    padding-left: 10px;
+}
+
+.appointment-item {
+    border-bottom: 1px solid #eee;
+    padding-bottom: 15px;
+}
+
+.appointment-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.health-tip {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 15px;
+}
+
+.bg-gradient {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+}
+</style>
+
+<script>
+function requestRecords() {
+    alert('Medical records export request submitted. You will receive an email with download link.');
+}
+
+function shareRecord(recordId) {
+    alert('Share medical record functionality for record: ' + recordId);
+}
+
+function viewAllRecords() {
+    alert('Viewing all medical records...');
+}
+
+function findPharmacy() {
+    alert('Opening pharmacy locator...');
+}
+
+function trackPrescription(prescriptionId) {
+    alert('Tracking prescription: ' + prescriptionId);
+}
+
+function refillRequest(prescriptionId) {
+    alert('Requesting refill for prescription: ' + prescriptionId);
+}
+
+function medicationInfo(prescriptionId) {
+    alert('Showing medication information for: ' + prescriptionId);
+}
+
+function viewAllPrescriptions() {
+    alert('Viewing all prescriptions...');
+}
+
+function rescheduleAppointment(appointmentId) {
+    alert('Rescheduling appointment: ' + appointmentId);
+}
+
+function scheduleAppointment() {
+    alert('Opening appointment scheduling system...');
+}
+
+function updateProfile() {
+    alert('Opening profile update form...');
+}
+
+function requestRefill() {
+    alert('Opening prescription refill request form...');
+}
+
+function messageDoctor() {
+    alert('Opening secure messaging system...');
+}
+
+function downloadRecords() {
+    alert('Preparing medical records for download...');
+}
+
+// Health tracking simulation
+function updateWaterIntake() {
+    const progressBar = document.querySelector('.progress-bar');
+    let currentWidth = parseInt(progressBar.style.width);
+    if (currentWidth < 100) {
+        currentWidth += 12.5; // 1 glass = 12.5%
+        progressBar.style.width = currentWidth + '%';
+
+        const glasses = Math.round(currentWidth / 12.5);
+        document.querySelector('.progress').nextElementSibling.textContent =
+            `${glasses}.0 / 8 glasses today`;
+    }
+}
+
+// Auto-refresh appointments and health data
+setInterval(() => {
+    console.log('Checking for new health updates...');
+}, 60000); // Check every minute
+</script>
+{% endblock %}

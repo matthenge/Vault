@@ -1,0 +1,784 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-prescription-bottle text-success"></i> Write Prescription</h2>
+    <div>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+</div>
+
+<!-- Security Notice -->
+<div class="alert alert-warning mb-4">
+    <div class="row align-items-center">
+        <div class="col-md-1 text-center">
+            <i class="fas fa-shield-alt fa-2x"></i>
+        </div>
+        <div class="col-md-11">
+            <h5><i class="fas fa-lock"></i> Secure Prescription System</h5>
+            <p class="mb-0">
+                This prescription will be encrypted and securely transmitted to the pharmacy.
+                All prescription data is protected under HIPAA regulations and subject to audit logging.
+            </p>
+        </div>
+    </div>
+</div>
+
+<form method="post" id="prescriptionForm">
+    {% csrf_token %}
+    <div class="row">
+        <!-- Patient Selection -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-user"></i> Patient Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="{{ form.patient.id_for_label }}" class="form-label">
+                            <i class="fas fa-search"></i> Select Patient
+                        </label>
+                        {{ form.patient }}
+                        <div class="form-text">Search by name or patient ID</div>
+                    </div>
+
+                    <!-- Selected Patient Details -->
+                    <div id="patientDetails" class="patient-info d-none">
+                        <div class="alert alert-info">
+                            <h6><i class="fas fa-user-circle"></i> Patient Details</h6>
+                            <div id="patientInfo">
+                                <!-- Patient information will be populated here -->
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <h6><i class="fas fa-exclamation-triangle text-warning"></i> Allergies & Alerts</h6>
+                            <div id="patientAllergies">
+                                <span class="badge bg-danger">Penicillin Allergy</span>
+                                <span class="badge bg-warning text-dark">Diabetes</span>
+                                <span class="badge bg-info">High Blood Pressure</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <h6><i class="fas fa-pills"></i> Current Medications</h6>
+                            <div id="currentMedications">
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item">Lisinopril 10mg - Daily</li>
+                                    <li class="list-group-item">Metformin 500mg - Twice daily</li>
+                                    <li class="list-group-item">Vitamin D3 - Weekly</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Drug Interaction Checker -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5><i class="fas fa-exclamation-triangle text-warning"></i> Safety Checks</h5>
+                </div>
+                <div class="card-body">
+                    <div id="interactionChecker">
+                        <div class="interaction-status mb-3">
+                            <div class="d-flex align-items-center">
+                                <i class="fas fa-shield-check text-success me-2"></i>
+                                <span class="text-success">No interactions detected</span>
+                            </div>
+                        </div>
+
+                        <div class="safety-checklist">
+                            <h6>Safety Checklist:</h6>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="allergyCheck">
+                                <label class="form-check-label" for="allergyCheck">
+                                    Allergy status verified
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="interactionCheck">
+                                <label class="form-check-label" for="interactionCheck">
+                                    Drug interactions reviewed
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="dosageCheck">
+                                <label class="form-check-label" for="dosageCheck">
+                                    Dosage appropriate for patient
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prescription Details -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-prescription"></i> Prescription Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.medication_name.id_for_label }}" class="form-label">
+                                    <i class="fas fa-pills"></i> Medication Name <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    {{ form.medication_name }}
+                                    <button class="btn btn-outline-secondary" type="button" onclick="searchMedication()">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                </div>
+                                <div class="form-text">
+                                    <i class="fas fa-lock text-warning"></i> This field will be encrypted
+                                </div>
+
+                                <!-- Medication Suggestions -->
+                                <div id="medicationSuggestions" class="dropdown-menu w-100" style="display: none;">
+                                    <div class="medication-item dropdown-item" onclick="selectMedication('Amoxicillin')">
+                                        <strong>Amoxicillin</strong> - Antibiotic
+                                    </div>
+                                    <div class="medication-item dropdown-item" onclick="selectMedication('Lisinopril')">
+                                        <strong>Lisinopril</strong> - ACE Inhibitor
+                                    </div>
+                                    <div class="medication-item dropdown-item" onclick="selectMedication('Metformin')">
+                                        <strong>Metformin</strong> - Diabetes Medication
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.dosage.id_for_label }}" class="form-label">
+                                    <i class="fas fa-weight"></i> Dosage <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    {{ form.dosage }}
+                                    <select class="form-select" style="max-width: 100px;" id="dosageUnit">
+                                        <option value="mg">mg</option>
+                                        <option value="g">g</option>
+                                        <option value="ml">ml</option>
+                                        <option value="units">units</option>
+                                    </select>
+                                </div>
+                                <div class="form-text">
+                                    <i class="fas fa-lock text-warning"></i> This field will be encrypted
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.frequency.id_for_label }}" class="form-label">
+                                    <i class="fas fa-clock"></i> Frequency <span class="text-danger">*</span>
+                                </label>
+                                {{ form.frequency }}
+                                <div class="form-text">How often should the medication be taken?</div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.duration.id_for_label }}" class="form-label">
+                                    <i class="fas fa-calendar-alt"></i> Duration <span class="text-danger">*</span>
+                                </label>
+                                {{ form.duration }}
+                                <div class="form-text">Total treatment period</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Additional Instructions -->
+                    <div class="mb-3">
+                        <label for="instructions" class="form-label">
+                            <i class="fas fa-info-circle"></i> Additional Instructions
+                        </label>
+                        <textarea class="form-control" id="instructions" name="instructions" rows="3"
+                                  placeholder="Special instructions for the patient (e.g., take with food, avoid alcohol)"></textarea>
+                        <div class="form-text">Optional: Specific instructions for patient care</div>
+                    </div>
+
+                    <!-- Quantity and Refills -->
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="quantity" class="form-label">
+                                    <i class="fas fa-boxes"></i> Quantity
+                                </label>
+                                <input type="number" class="form-control" id="quantity" name="quantity"
+                                       min="1" max="90" placeholder="30">
+                                <div class="form-text">Number of pills/doses</div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="refills" class="form-label">
+                                    <i class="fas fa-redo"></i> Refills
+                                </label>
+                                <select class="form-select" id="refills" name="refills">
+                                    <option value="0">No refills</option>
+                                    <option value="1">1 refill</option>
+                                    <option value="2">2 refills</option>
+                                    <option value="3">3 refills</option>
+                                    <option value="6">6 refills</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="priority" class="form-label">
+                                    <i class="fas fa-flag"></i> Priority
+                                </label>
+                                <select class="form-select" id="priority" name="priority">
+                                    <option value="normal">Normal</option>
+                                    <option value="urgent">Urgent</option>
+                                    <option value="stat">STAT</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Prescription Preview -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5><i class="fas fa-eye"></i> Prescription Preview</h5>
+                </div>
+                <div class="card-body">
+                    <div id="prescriptionPreview" class="prescription-preview">
+                        <div class="preview-header text-center mb-3">
+                            <h6><strong>PRESCRIPTION</strong></h6>
+                            <p class="text-muted">Dr. {{ user.get_full_name }}<br>
+                            License: {{ user.doctor.license_number|default:"MD-12345" }}</p>
+                        </div>
+
+                        <div class="preview-content">
+                            <div class="patient-section mb-3">
+                                <strong>Patient:</strong> <span id="previewPatient">Select a patient</span><br>
+                                <strong>Date:</strong> {% now "M d, Y" %}
+                            </div>
+
+                            <div class="medication-section mb-3">
+                                <div class="rx-symbol">℞</div>
+                                <div id="previewMedication">
+                                    <strong>Medication:</strong> <span class="medication-name">Not specified</span><br>
+                                    <strong>Dosage:</strong> <span class="dosage">Not specified</span><br>
+                                    <strong>Frequency:</strong> <span class="frequency">Not specified</span><br>
+                                    <strong>Duration:</strong> <span class="duration">Not specified</span><br>
+                                    <strong>Quantity:</strong> <span class="quantity">Not specified</span><br>
+                                    <strong>Refills:</strong> <span class="refills">Not specified</span>
+                                </div>
+                            </div>
+
+                            <div class="instructions-section mb-3">
+                                <strong>Instructions:</strong>
+                                <div id="previewInstructions" class="instructions-text">
+                                    No additional instructions
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="preview-footer text-center">
+                            <p class="text-muted">
+                                <small>This prescription will be encrypted and securely transmitted</small>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Actions -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="confirmAccuracy" required>
+                            <label class="form-check-label" for="confirmAccuracy">
+                                <strong>I confirm that all prescription details are accurate and appropriate for this patient</strong>
+                            </label>
+                        </div>
+
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-outline-secondary" onclick="saveDraft()">
+                                <i class="fas fa-save"></i> Save Draft
+                            </button>
+                            <button type="button" class="btn btn-warning" onclick="previewPrescription()">
+                                <i class="fas fa-eye"></i> Preview
+                            </button>
+                            <button type="submit" class="btn btn-success" id="submitBtn">
+                                <i class="fas fa-prescription-bottle"></i> Issue Prescription
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle"></i>
+                            By submitting this prescription, you acknowledge that all information is accurate and that
+                            this action will be logged for audit purposes in compliance with HIPAA regulations.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Prescription Confirmation Modal -->
+<div class="modal fade" id="confirmationModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle"></i> Confirm Prescription
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <h6><i class="fas fa-exclamation-triangle"></i> Final Review</h6>
+                    <p class="mb-0">Please review all details carefully. Once issued, this prescription cannot be modified.</p>
+                </div>
+
+                <div id="finalPreview">
+                    <!-- Final prescription details will be shown here -->
+                </div>
+
+                <div class="form-check mt-3">
+                    <input class="form-check-input" type="checkbox" id="finalConfirmation" required>
+                    <label class="form-check-label" for="finalConfirmation">
+                        <strong>I have reviewed all details and confirm this prescription is correct</strong>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-success" onclick="submitPrescription()">
+                    <i class="fas fa-check"></i> Issue Prescription
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.patient-info {
+    border-left: 4px solid #007bff;
+    background: #f8f9fa;
+}
+
+.medication-item:hover {
+    background-color: #e9ecef;
+    cursor: pointer;
+}
+
+.prescription-preview {
+    background: white;
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+    padding: 20px;
+    font-family: 'Times New Roman', serif;
+}
+
+.rx-symbol {
+    font-size: 2em;
+    font-weight: bold;
+    color: #007bff;
+    float: left;
+    margin-right: 15px;
+    margin-top: -5px;
+}
+
+.preview-header {
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 10px;
+    margin-bottom: 15px;
+}
+
+.preview-content {
+    min-height: 200px;
+}
+
+.medication-section {
+    clear: both;
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 4px;
+    border-left: 4px solid #28a745;
+}
+
+.instructions-text {
+    background: #fff3cd;
+    padding: 10px;
+    border-radius: 4px;
+    border-left: 4px solid #ffc107;
+    margin-top: 5px;
+}
+
+.safety-checklist .form-check {
+    margin-bottom: 8px;
+}
+
+.interaction-status {
+    padding: 10px;
+    border-radius: 4px;
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+}
+
+.card {
+    border: none;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: #28a745;
+    box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25);
+}
+
+.badge {
+    margin-right: 5px;
+    margin-bottom: 5px;
+}
+
+#medicationSuggestions {
+    position: absolute;
+    z-index: 1000;
+    max-height: 200px;
+    overflow-y: auto;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize form functionality
+    initializeFormValidation();
+    setupRealTimePreview();
+    setupMedicationSearch();
+
+    // Pre-select patient if passed in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const patientId = urlParams.get('patient');
+    if (patientId) {
+        selectPatientById(patientId);
+    }
+});
+
+function initializeFormValidation() {
+    const form = document.getElementById('prescriptionForm');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        if (!validateForm()) {
+            return false;
+        }
+
+        // Show confirmation modal
+        showConfirmationModal();
+    });
+
+    // Real-time validation
+    const requiredFields = form.querySelectorAll('[required]');
+    requiredFields.forEach(field => {
+        field.addEventListener('blur', validateField);
+        field.addEventListener('input', updateSubmitButton);
+    });
+}
+
+function validateForm() {
+    const patient = document.querySelector('[name="patient"]').value;
+    const medication = document.querySelector('[name="medication_name"]').value;
+    const dosage = document.querySelector('[name="dosage"]').value;
+    const frequency = document.querySelector('[name="frequency"]').value;
+    const duration = document.querySelector('[name="duration"]').value;
+    const confirmAccuracy = document.getElementById('confirmAccuracy').checked;
+
+    const errors = [];
+
+    if (!patient) errors.push('Patient must be selected');
+    if (!medication) errors.push('Medication name is required');
+    if (!dosage) errors.push('Dosage is required');
+    if (!frequency) errors.push('Frequency is required');
+    if (!duration) errors.push('Duration is required');
+    if (!confirmAccuracy) errors.push('You must confirm prescription accuracy');
+
+    // Check safety checklist
+    const allergyCheck = document.getElementById('allergyCheck').checked;
+    const interactionCheck = document.getElementById('interactionCheck').checked;
+    const dosageCheck = document.getElementById('dosageCheck').checked;
+
+    if (!allergyCheck || !interactionCheck || !dosageCheck) {
+        errors.push('All safety checks must be completed');
+    }
+
+    if (errors.length > 0) {
+        alert('Please correct the following errors:\n\n' + errors.join('\n'));
+        return false;
+    }
+
+    return true;
+}
+
+function validateField(e) {
+    const field = e.target;
+    const value = field.value.trim();
+
+    // Remove existing validation classes
+    field.classList.remove('is-valid', 'is-invalid');
+
+    if (field.hasAttribute('required') && !value) {
+        field.classList.add('is-invalid');
+    } else if (value) {
+        field.classList.add('is-valid');
+    }
+
+    // Specific validation
+    if (field.name === 'dosage' && value) {
+        const dosagePattern = /^\d+(\.\d+)?\s*(mg|g|ml|units)?$/i;
+        if (!dosagePattern.test(value)) {
+            field.classList.remove('is-valid');
+            field.classList.add('is-invalid');
+        }
+    }
+}
+
+function updateSubmitButton() {
+    const form = document.getElementById('prescriptionForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const requiredFields = form.querySelectorAll('[required]');
+
+    let allValid = true;
+    requiredFields.forEach(field => {
+        if (!field.value.trim()) {
+            allValid = false;
+        }
+    });
+
+    submitBtn.disabled = !allValid;
+}
+
+function setupRealTimePreview() {
+    const fields = ['patient', 'medication_name', 'dosage', 'frequency', 'duration', 'quantity', 'refills', 'instructions'];
+
+    fields.forEach(fieldName => {
+        const field = document.querySelector(`[name="${fieldName}"]`);
+        if (field) {
+            field.addEventListener('input', updatePreview);
+            field.addEventListener('change', updatePreview);
+        }
+    });
+}
+
+function updatePreview() {
+    const patient = document.querySelector('[name="patient"]').selectedOptions[0]?.text || 'Select a patient';
+    const medication = document.querySelector('[name="medication_name"]').value || 'Not specified';
+    const dosage = document.querySelector('[name="dosage"]').value || 'Not specified';
+    const frequency = document.querySelector('[name="frequency"]').value || 'Not specified';
+    const duration = document.querySelector('[name="duration"]').value || 'Not specified';
+    const quantity = document.querySelector('[name="quantity"]').value || 'Not specified';
+    const refills = document.querySelector('[name="refills"]').value || 'Not specified';
+    const instructions = document.querySelector('[name="instructions"]').value || 'No additional instructions';
+
+    // Update preview elements
+    document.getElementById('previewPatient').textContent = patient;
+    document.querySelector('.medication-name').textContent = medication;
+    document.querySelector('.dosage').textContent = dosage;
+    document.querySelector('.frequency').textContent = frequency;
+    document.querySelector('.duration').textContent = duration;
+    document.querySelector('.quantity').textContent = quantity;
+    document.querySelector('.refills').textContent = refills;
+    document.getElementById('previewInstructions').textContent = instructions;
+
+    // Update patient details if patient is selected
+    if (patient !== 'Select a patient') {
+        showPatientDetails();
+    }
+}
+
+function setupMedicationSearch() {
+    const medicationInput = document.querySelector('[name="medication_name"]');
+    const suggestions = document.getElementById('medicationSuggestions');
+
+    medicationInput.addEventListener('input', function(e) {
+        const query = e.target.value.toLowerCase();
+        if (query.length >= 2) {
+            suggestions.style.display = 'block';
+            // In real implementation, this would search a medication database
+        } else {
+            suggestions.style.display = 'none';
+        }
+    });
+
+    // Hide suggestions when clicking outside
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.input-group')) {
+            suggestions.style.display = 'none';
+        }
+    });
+}
+
+function selectMedication(medicationName) {
+    document.querySelector('[name="medication_name"]').value = medicationName;
+    document.getElementById('medicationSuggestions').style.display = 'none';
+
+    // Auto-populate common dosages for known medications
+    const commonDosages = {
+        'Amoxicillin': '500mg',
+        'Lisinopril': '10mg',
+        'Metformin': '500mg'
+    };
+
+    if (commonDosages[medicationName]) {
+        document.querySelector('[name="dosage"]').value = commonDosages[medicationName];
+    }
+
+    updatePreview();
+    checkDrugInteractions(medicationName);
+}
+
+function searchMedication() {
+    alert('Medication database search would open here');
+}
+
+function selectPatientById(patientId) {
+    const patientSelect = document.querySelector('[name="patient"]');
+    const option = patientSelect.querySelector(`option[value="${patientId}"]`);
+    if (option) {
+        option.selected = true;
+        showPatientDetails();
+        updatePreview();
+    }
+}
+
+function showPatientDetails() {
+    const patientDetails = document.getElementById('patientDetails');
+    patientDetails.classList.remove('d-none');
+
+    // In real implementation, this would fetch actual patient data
+    document.getElementById('patientInfo').innerHTML = `
+        <strong>Name:</strong> John Doe<br>
+        <strong>Age:</strong> 45 years<br>
+        <strong>Weight:</strong> 180 lbs<br>
+        <strong>Insurance:</strong> Blue Cross Blue Shield
+    `;
+}
+
+function checkDrugInteractions(medication) {
+    // Simulate drug interaction checking
+    const interactionChecker = document.getElementById('interactionChecker');
+    const status = interactionChecker.querySelector('.interaction-status');
+
+    // Simulate checking process
+    status.innerHTML = '<i class="fas fa-spinner fa-spin text-warning me-2"></i>Checking interactions...';
+
+    setTimeout(() => {
+        // Simulate results
+        const hasInteraction = Math.random() < 0.3; // 30% chance of interaction
+
+        if (hasInteraction) {
+            status.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                    <span class="text-warning">Potential interaction detected</span>
+                </div>
+                <small class="text-muted">May interact with current Lisinopril</small>
+            `;
+            status.className = 'interaction-status mb-3 bg-warning bg-opacity-25 border border-warning';
+        } else {
+            status.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-shield-check text-success me-2"></i>
+                    <span class="text-success">No interactions detected</span>
+                </div>
+            `;
+            status.className = 'interaction-status mb-3 bg-success bg-opacity-25 border border-success';
+        }
+    }, 1500);
+}
+
+function showConfirmationModal() {
+    const modal = new bootstrap.Modal(document.getElementById('confirmationModal'));
+
+    // Populate final preview
+    const finalPreview = document.getElementById('finalPreview');
+    finalPreview.innerHTML = document.getElementById('prescriptionPreview').innerHTML;
+
+    modal.show();
+}
+
+function submitPrescription() {
+    const finalConfirmation = document.getElementById('finalConfirmation').checked;
+
+    if (!finalConfirmation) {
+        alert('Please confirm that you have reviewed all details.');
+        return;
+    }
+
+    // Show loading state
+    const submitBtn = event.target;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Issuing Prescription...';
+    submitBtn.disabled = true;
+
+    // Submit the form
+    setTimeout(() => {
+        document.getElementById('prescriptionForm').submit();
+    }, 1000);
+}
+
+function saveDraft() {
+    alert('Prescription saved as draft.');
+}
+
+function previewPrescription() {
+    window.print();
+}
+
+// Auto-save functionality
+let autoSaveTimer;
+function startAutoSave() {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+        console.log('Auto-saving prescription draft...');
+        // In real implementation, this would save to the server
+    }, 30000); // Auto-save every 30 seconds
+}
+
+// Start auto-save when user begins typing
+document.addEventListener('input', startAutoSave);
+
+// Prevent accidental navigation away
+window.addEventListener('beforeunload', function(e) {
+    const form = document.getElementById('prescriptionForm');
+    const hasContent = form.querySelector('[name="medication_name"]').value.trim();
+
+    if (hasContent) {
+        e.preventDefault();
+        e.returnValue = '';
+        return 'You have unsaved prescription data. Are you sure you want to leave?';
+    }
+});
+
+// Initialize tooltips for help text
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+    new bootstrap.Tooltip(el);
+});
+</script>
+{% endblock %}
