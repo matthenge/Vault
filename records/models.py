@@ -1,8 +1,9 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 import base64
+import binascii
 
 
 class User(AbstractUser):
@@ -94,7 +95,7 @@ class MedicalRecord(models.Model):
             decoded_data = base64.urlsafe_b64decode(encrypted_data.encode())
             decrypted_data = f.decrypt(decoded_data)
             return decrypted_data.decode()
-        except:
+        except (InvalidToken, binascii.Error, ValueError):
             return "Unable to decrypt"
 
 
@@ -127,7 +128,7 @@ class Prescription(models.Model):
             decoded_data = base64.urlsafe_b64decode(encrypted_data.encode())
             decrypted_data = f.decrypt(decoded_data)
             return decrypted_data.decode()
-        except:
+        except (InvalidToken, binascii.Error, ValueError):
             return "Unable to decrypt"
 
 

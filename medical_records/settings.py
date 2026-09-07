@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import os
 from cryptography.fernet import Fernet
+from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,11 +21,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-!4@0zq+ovj-65-1v_y4%^ecgquacci9b2knhmb_yt-f)dh&h*m'
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() == 'true'
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# Must be supplied via the DJANGO_SECRET_KEY environment variable outside of
+# local development; a fixed fallback is only used when DEBUG is on so a
+# leaked dev key can never end up protecting a real deployment.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-dev-only-key-do-not-use-in-production'
+    else:
+        raise ImproperlyConfigured(
+            'DJANGO_SECRET_KEY environment variable must be set when DEBUG is False.'
+        )
 
 if DEBUG:
     # Development settings
@@ -60,6 +71,11 @@ X_FRAME_OPTIONS = 'DENY'
 
 # Session Settings
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# Only trust the client-supplied X-Forwarded-For header for access-log IPs
+# when this deployment actually sits behind a proxy that sets it; otherwise
+# it is spoofable and must not be used (see records.views.get_client_ip).
+TRUST_X_FORWARDED_FOR = os.environ.get('TRUST_X_FORWARDED_FOR', 'False').lower() == 'true'
 
 
 # Application definition
@@ -125,7 +141,18 @@ DATABASES = {
 DATABASES['default']['CONN_MAX_AGE'] = 60
 
 # Encryption Key (Generate once and keep secure)
-ENCRYPTION_KEY = "OuiE81Y8lI-oRazuYay-EQTV4i5WdqCtaefnabdICgI="  # Use Fernet.generate_key()
+# Must be supplied via the DJANGO_ENCRYPTION_KEY environment variable outside
+# of local development. The fallback below is fixed (not freshly generated)
+# so PHI encrypted during local dev remains decryptable across restarts, but
+# it is never usable outside DEBUG mode.
+ENCRYPTION_KEY = os.environ.get('DJANGO_ENCRYPTION_KEY')
+if not ENCRYPTION_KEY:
+    if DEBUG:
+        ENCRYPTION_KEY = 'OuiE81Y8lI-oRazuYay-EQTV4i5WdqCtaefnabdICgI='
+    else:
+        raise ImproperlyConfigured(
+            'DJANGO_ENCRYPTION_KEY environment variable must be set when DEBUG is False.'
+        )
 
 # Security Settings
 SECURE_SSL_REDIRECT = True

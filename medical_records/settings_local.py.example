@@ -1,0 +1,9 @@
+# Copy this file to settings_local.py and fill in real values.
+# settings_local.py itself must never be committed (see .gitignore).
+DATABASE_CONFIG = {
+    'NAME': 'medical_records_db',
+    'USER': 'medical_user',
+    'PASSWORD': 'change-me',
+    'HOST': 'localhost',
+    'PORT': '5432',
+}

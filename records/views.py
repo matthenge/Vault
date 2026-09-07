@@ -1,7 +1,10 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
+from django.conf import settings
 from django.contrib import messages
+from django.template import TemplateDoesNotExist
 from django.utils import timezone
 from datetime import date, timedelta
 from django.http import JsonResponse
@@ -190,7 +193,7 @@ def dashboard_view(request):
     template_name = f'dashboard_{user_type}.html'
     try:
         return render(request, template_name, context)
-    except:
+    except TemplateDoesNotExist:
         # Fallback to general dashboard
         return render(request, 'dashboard_general.html', context)
 
@@ -199,6 +202,21 @@ def dashboard_view(request):
 @permission_required('records.view_sensitive_data', raise_exception=True)
 def medical_record_detail(request, record_id):
     record = get_object_or_404(MedicalRecord, record_id=record_id)
+
+    # `view_sensitive_data` is granted to every doctor account-wide, so the
+    # permission check above alone would let any doctor pull up any patient's
+    # PHI by guessing/enumerating record IDs. Scope access to the doctor
+    # actually assigned to this record (or an administrator).
+    is_assigned_doctor = record.doctor.user_id == request.user.id
+    if not (request.user.is_superuser or is_assigned_doctor):
+        AccessLog.objects.create(
+            user=request.user,
+            action='VIEW_MEDICAL_RECORD_DENIED',
+            resource=f'MedicalRecord:{record_id}',
+            ip_address=get_client_ip(request),
+            success=False,
+        )
+        raise PermissionDenied('You do not have access to this medical record.')
 
     # Decrypt sensitive data
     decrypted_diagnosis = record.decrypt_field(record.diagnosis)
@@ -367,13 +385,18 @@ def patient_list(request):
 
 
 def get_client_ip(request):
-    """Get client IP address"""
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0]
-    else:
-        ip = request.META.get('REMOTE_ADDR')
-    return ip
+    """Get client IP address.
+
+    X-Forwarded-For is client-supplied and trivially spoofable, so it is
+    only trusted when the deployment explicitly runs behind a proxy that
+    sets it (settings.TRUST_X_FORWARDED_FOR); otherwise these access-log
+    entries could be forged with an arbitrary IP.
+    """
+    if getattr(settings, 'TRUST_X_FORWARDED_FOR', False):
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            return x_forwarded_for.split(',')[0].strip()
+    return request.META.get('REMOTE_ADDR')
 
 
 # 2FA Setup Views
